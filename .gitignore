@@ -482,3 +482,29 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+src/Properties/launchSettings.json
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Blazor publish
+dist/
+
+# Tauri / Rust
+src-tauri/target/
+src-tauri/gen/
+src-tauri/expanded.rs
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
