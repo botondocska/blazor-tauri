@@ -1,0 +1,127 @@
+@page "/add-data-other-bank-b-and-p"
+@inject EnumService enumService
+@inject CurrencyService currencyService
+@inject PartnerService partnerService
+@inject DataOtherBankBAndPService dataOtherBankBAndPService
+@inject PartnerService partnerService
+@inherits DialogPageBase
+
+<PageTitle>Egyéb felvét vagy kihelyezés felvétel</PageTitle>
+<RadzenColumn SizeMD=12>
+    <RadzenAlert Shade="Shade.Lighter" Variant="Variant.Flat" Size="AlertSize.Small" AlertStyle="AlertStyle.Danger" Visible="@errorVisible">@errorMessage</RadzenAlert>
+    <RadzenTemplateForm TItem="Models.DataOtherBankBAndP" Data="@(dataOtherBankBAndP)" Visible="@(dataOtherBankBAndP != null)" Submit="@FormSubmit">
+        <RadzenStack>
+        <RadzenFormField Text="Értéknap" Variant="Variant.Filled">
+            <ChildContent>
+            <RadzenDatePicker style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.ValueDate)" Name="ValueDate" DateFormat="yyyy-MM-dd"/>
+            </ChildContent>    
+            <Helper>
+                <RadzenRequiredValidator Component="ValueDate" Text="Értéknap megadása kötelező" />
+            </Helper>
+        </RadzenFormField>
+                    <RadzenFormField Text="Bankközi/Egyéb" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.BankToBank)" 
+                    Data="bankToBankTypeValues" Name="BankToBank" />
+                </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="BankToBank" Text="Tranzakció típus megadása kötelező" />
+                </Helper>
+        </RadzenFormField>
+        <RadzenFormField Text="Referenciaszám" Variant="Variant.Filled">
+                <ChildContent>
+                <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.RefNum)" Name="RefNum" />
+                </ChildContent>    
+                <Helper>
+                <RadzenRequiredValidator Component="RefNum" Text="RefNum megadása kötelező" />
+                </Helper>
+        </RadzenFormField>
+        <RadzenFormField Text="Tranzakció típus" Variant="Variant.Filled">
+            <ChildContent>
+                <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.TransactionType)" 
+                Data="transactionTypeValues" Name="TransactionType" />
+            </ChildContent>    
+                <Helper>
+                <RadzenRequiredValidator Component="TransactionType" Text="TransactionType megadása kötelező" />
+            </Helper>
+        </RadzenFormField>
+        <RadzenFormField Text="Deviza" Variant="Variant.Filled">
+                <ChildContent>
+                <RadzenDropDown Data="@(currencyIsos)" AllowClear=true style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.CurrencyIso)" Name="CurrencyIso"/>
+            </ChildContent>
+        </RadzenFormField>
+        <RadzenFormField Text="Összeg" Variant="Variant.Filled">
+                <ChildContent>
+                <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.Amount)" Name="Amount" />
+            </ChildContent>    
+                <Helper>
+                <RadzenRequiredValidator Component="Amount" Text="Összeg megadása kötelező" />
+            </Helper>
+        </RadzenFormField>
+        <RadzenFormField Text="Lejárat" Variant="Variant.Filled">
+            <ChildContent>
+                <RadzenDatePicker style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.MaturityDate)" Name="MaturityDate" DateFormat="yyyy-MM-dd"/>
+                </ChildContent>    
+                <Helper>
+                <RadzenRequiredValidator Component="MaturityDate" Text="Lejárat megadása kötelező" />
+            </Helper>
+        </RadzenFormField>
+        <RadzenFormField Text="Lejárat típus" Variant="Variant.Filled">
+            <ChildContent>
+                <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.MaturityType)" Data="maturityTypeValues" Name="MaturityType" />
+            </ChildContent>    
+                <Helper>
+                <RadzenRequiredValidator Component="MaturityType" Text="Lejárat típus megadása kötelező" />
+            </Helper>
+        </RadzenFormField>
+        <RadzenFormField Text="Partner azonosító" Variant="Variant.Filled">
+                <ChildContent>
+                <RadzenDropDown Data="@(partnerIds)" AllowClear=true
+                        style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.PartnerId)" Name="PartnerId"/>
+            </ChildContent>
+        </RadzenFormField>
+        <RadzenFormField Text="Külföldi/Belföldi " Variant="Variant.Filled">
+            <ChildContent>
+                <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataOtherBankBAndP!.IsDomestic)" Data="isDomesticValues" Name="IsDomestic" />
+            </ChildContent>    
+                <Helper>
+                <RadzenRequiredValidator Component="IsDomestic" Text="Külföldi/Belföldi megadása kötelező"/>
+                </Helper>
+        </RadzenFormField>
+        </RadzenStack>
+        <RadzenStack style="margin-top:1rem;" Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenButton ButtonStyle="ButtonStyle.Primary" ButtonType="ButtonType.Submit" Icon="save" Text="Mentés" Variant="Variant.Flat" />
+                <RadzenButton ButtonStyle="ButtonStyle.Light" Text="Mégse" Variant="Variant.Flat" Click="@CancelButtonClick"  />
+        </RadzenStack>
+    </RadzenTemplateForm>
+</RadzenColumn>
+
+@code
+{
+    Models.DataOtherBankBAndP dataOtherBankBAndP = new();
+    protected new string? errorMessage = "Egyéb felvétel/kihelyezés mentése sikertelen";
+    List<string>? bankToBankTypeValues, transactionTypeValues, 
+        maturityTypeValues, isDomesticValues, currencyIsos, partnerIds;
+
+    protected override async Task OnInitializedAsync()
+    {
+        bankToBankTypeValues = await LoadList(enumService.GetBankToBankValuesAsync);
+        transactionTypeValues = await LoadList(enumService.GetDepositTransactionTypeValuesAsync);
+        isDomesticValues = await LoadList(enumService.GetIsDomesticValuesAsync);
+        currencyIsos = await LoadList(currencyService.GetCurrencyIsosAsync);
+        partnerIds = await LoadList(partnerService.GetPartnerIdsAsync);
+        maturityTypeValues = await LoadList(enumService.GetDepositMaturityTypeValuesAsync);
+    }
+    protected async Task FormSubmit()
+    {
+        var (_, error) = await dataOtherBankBAndPService.InsertAsync(dataOtherBankBAndP);
+        if (error is not null)
+        {
+            errorVisible = true;
+            errorMessage = error;
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+        dialogService.Close(true);
+    }
+}

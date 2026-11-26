@@ -1,0 +1,131 @@
+@page "/edit-data-security"
+@inject CurrencyService currencyService
+@inject DataSecurityService dataSecurityService
+@inject EnumService enumService
+@inherits DialogPageBase
+
+<PageTitle>Értékpapír szerkesztése</PageTitle>
+    <RadzenColumn SizeMD=12>
+        <RadzenAlert Shade="Shade.Lighter" Variant="Variant.Flat" Size="AlertSize.Small" AlertStyle="AlertStyle.Danger" Visible="@errorVisible">@errorMessage</RadzenAlert>
+        <RadzenTemplateForm TItem="Models.DataSecurity" Data="@(dataSecurity)" Visible="@(dataSecurity != null)" Submit="@FormSubmit">
+          <RadzenStack>
+            <RadzenFormField Text="Értéknap" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenDatePicker style="display: block; width: 100%" @bind-Value="@(dataSecurity!.ValueDate)" Name="ValueDate" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="ValueDate" Text="Értéknap megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Tranzakció típus" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSecurity!.TransactionType)" Data="@(transactionTypeValues)" Name="TransactionType" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="TransactionType" Text="Tranzakció típus megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Külföldi/Belföldi " Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSecurity!.IsDomestic)" Data="isDomesticValues" Name="IsDomestic" />
+                </ChildContent>    
+                    <Helper>
+                    <RadzenRequiredValidator Component="IsDomestic" Text="Külföldi/Belföldi megadása kötelező"/>
+                    </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Deviza azonosító" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDropDown Data="@(currencyIsos)" AllowClear=true style="display: block; width: 100%" @bind-Value="@(dataSecurity!.CurrencyIso)" Name="CurrencyIso"/>
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="CurrencyIso" Text="Deviza azonosító megadása kötelező" />
+                  </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Értékpapír típus" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSecurity!.SecurityType)" Data="@(securityTypeValues)" Name="SecurityType" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="SecurityType" Text="Értékpapír típus megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Kibocsátó" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSecurity!.Issuer)" Data="@(issuerValues)" Name="Issuer" />
+                </ChildContent>    
+                <Helper>
+                <RadzenRequiredValidator Component="Issuer" Text="Kibocsátó megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Lejárat típusa" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSecurity!.MaturityType)" Data="@(maturityTypeValues)" Name="MaturityType" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="MaturityType" Text="MaturityType megadása kötelező" />
+                  </Helper>
+            </RadzenFormField>
+
+            <RadzenFormField Text="Összeg" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(dataSecurity!.Amount)" Name="Amount" />
+                </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="Amount" Text="Összeg megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+
+            <RadzenFormField Text="Referenciaszám" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(dataSecurity!.RefNum)" Name="RefNum" />
+                </ChildContent>
+                <Helper>
+                    <RadzenRequiredValidator Component="RefNum" Text="Referenciaszám megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+
+            <RadzenFormField Text="Lejárat" Variant="Variant.Filled">
+                <ChildContent>
+                  <RadzenDatePicker style="display: block; width: 100%" @bind-Value="@(dataSecurity!.MaturityDate)" Name="MaturityDate" />
+                </ChildContent>    
+                <Helper>
+                  <RadzenRequiredValidator Component="MaturityDate" Text="Lejárat megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+          </RadzenStack>
+          <RadzenStack style="margin-top:1rem;" Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                    <RadzenButton ButtonStyle="ButtonStyle.Primary" ButtonType="ButtonType.Submit" Icon="save" Text="Mentés" Variant="Variant.Flat" />
+                    <RadzenButton ButtonStyle="ButtonStyle.Light" Text="Mégse" Variant="Variant.Flat" Click="@CancelButtonClick"  />
+          </RadzenStack>
+        </RadzenTemplateForm>
+    </RadzenColumn>
+
+@code{
+    [Parameter]
+    public Models.DataSecurity? dataSecurity { get; set; }
+    protected new string? errorMessage = "Értékpapír mentése sikertelen";
+    List<string>? transactionTypeValues, isDomesticValues, securityTypeValues, 
+        issuerValues, maturityTypeValues, currencyIsos;
+    protected override async Task OnInitializedAsync()
+    {
+        currencyIsos = await LoadList(currencyService.GetCurrencyIsosAsync);
+        transactionTypeValues = await LoadList(enumService.GetSecurityTransactionTypeValuesAsync);
+        isDomesticValues = await LoadList(enumService.GetIsDomesticValuesAsync);
+        securityTypeValues = await LoadList(enumService.GetSecuritySecurityTypeValuesAsync);
+        issuerValues = await LoadList(enumService.GetSecurityIssuerValuesAsync);
+        maturityTypeValues = await LoadList(enumService.GetSecurityMaturityTypeValuesAsync);
+    }
+
+    protected async Task FormSubmit()
+    {
+        var error = await dataSecurityService.UpdateAsync(dataSecurity!);
+        if (error is not null)
+        {
+            errorVisible = true;
+            errorMessage = error;
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+        dialogService.Close(true);
+    }
+}

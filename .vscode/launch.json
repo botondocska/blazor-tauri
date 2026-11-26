@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "cppvsdbg",
+            "request": "launch",
+            "name": "Debug Tauri (Windows)",
+            "program": "${workspaceFolder}/src-tauri/target/debug/blazor-tauri.exe",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/src-tauri",
+            "environment": [
+                { "name": "WEBKIT_DISABLE_COMPOSITING_MODE", "value": "1" },
+                { "name": "RUST_BACKTRACE", "value": "1" }
+            ],
+            "preLaunchTask": "cargo-build-debug",
+            "visualizerFile": "${workspaceFolder}/.vscode/rust.natvis",
+        }
+    ]
+}

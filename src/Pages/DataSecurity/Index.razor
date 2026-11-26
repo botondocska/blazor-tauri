@@ -1,0 +1,130 @@
+@page "/data-securities"
+@inject DialogService dialogService
+@inject NavigationManager navigationManager
+@inject DataSecurityService dataSecurityService
+@inject DatabaseService DatabaseService
+@inject NotificationService notificationService
+
+<PageTitle>Értékpapírok</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Értékpapírok" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+                <RadzenButton Icon="upload" Text="Import" Click="@ImportClick" Variant="Variant.Flat" Shade="Shade.Lighter" />
+                <RadzenButton Icon="add_circle_outline" Text="Felvétel" Click="@AddButtonClick" Variant="Variant.Flat" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="200px"   AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(dataSecurities)" TItem="Models.DataSecurity" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Filterable="false" Sortable="false" Width="70px" TextAlign="TextAlign.Center">
+                    <Template Context="dataSecurity">
+
+                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => GridDeleteButtonClick(args, dataSecurity)) @onclick:stopPropagation="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="ValueDate" Title="Értéknap">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="TransactionType" Title="Tranzakció típus">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="CurrencyIso" Title="Deviza azonosító">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="SecurityType" Title="Értékpapír típus">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="Issuer" Title="Kibocsátó">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="MaturityType" Title="Lejárat típus">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="Amount" Title="Összeg">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="MaturityDate" Title="Lejárat">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSecurity" Property="RefNum" Title="Referenciaszám">
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+
+    </RadzenColumn>
+  </RadzenRow>
+</RadzenStack>
+@code{
+
+    RadzenDataGrid<Models.DataSecurity> grid = new();
+    List<Models.DataSecurity>? dataSecurities = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await dataSecurityService.GetAllAsync();
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        dataSecurities = data ?? [];
+        if (error == "No database connected")
+            navigationManager.NavigateTo("/database-setup");
+    }
+    protected async Task ImportClick(MouseEventArgs args)
+    {
+        var path = await DatabaseService.PickFileAsync("Értékpapír CSV importálása", [("CSV", ["csv"])]);
+        if (path is null) return;
+
+        var (ids, error) = await dataSecurityService.ImportFromCsvAsync(path);
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+
+        notificationService.Notify(NotificationSeverity.Success, "Siker", $"{ids!.Count} Értékpapír importálva", duration: 3000);
+        await grid.Reload();
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+            var path = await DatabaseService.PickSaveFileAsync("securities.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await dataSecurityService.ExportToCsvAsync(path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Értékpapír exportálva", duration: 3000);
+        }
+    }
+    protected async Task AddButtonClick(MouseEventArgs args)
+    {
+        await dialogService.OpenAsync<AddDataSecurity>("Értékpapír hozzáadása", null);
+        await grid.Reload();
+    }
+
+    protected async Task EditRow(Models.DataSecurity args)
+    {
+        await dialogService.OpenAsync<EditDataSecurity>("Értékpapír szerkesztése",
+            new Dictionary<string, object?> { { "DataSecurity", args } });
+    }
+
+    protected async Task GridDeleteButtonClick(MouseEventArgs args, Models.DataSecurity security)
+    {
+        if (await dialogService.Confirm("Biztosan törölni szeretné ezt az adatot?") == true)
+        {
+            var error = await dataSecurityService.DeleteAsync(security.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Az adat törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+            await grid.Reload();
+        }
+    }
+}

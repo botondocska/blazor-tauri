@@ -1,0 +1,132 @@
+@page "/data-inter-bank-b-and-ps"
+@inject DialogService dialogService
+@inject NavigationManager navigationManager
+@inject DataInterBankBAndPService dataInterBankBAndPService
+@inject DatabaseService DatabaseService
+@inject EnumService EnumService
+@inject NotificationService notificationService
+
+<PageTitle>Bankközi felvétek és kihelyezések</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Bankközi felvétek és kihelyezések" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+                <RadzenButton Icon="upload" Text="Import" Click="@ImportClick" Variant="Variant.Flat" Shade="Shade.Lighter" />
+                <RadzenButton Icon="add_circle_outline" Text="Felvétel" Click="@AddButtonClick" Variant="Variant.Flat" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="120px"   AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(dataInterBankBandPs)" TItem="Models.DataInterBankBAndP" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Filterable="false" Sortable="false" Width="70px" TextAlign="TextAlign.Center">
+                    <Template Context="dataInterBankBandP">
+
+                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => GridDeleteButtonClick(args, dataInterBankBandP)) @onclick:stopPropagation="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="ValueDate" Title="Értéknap" FormatString="{0:yyyy-MM-dd}">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="RefNum" Title="Referenciaszám">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="TransactionType" Title="Tranzakció típusa">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="CurrencyIso" Title="Deviza">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="Amount" Title="Összeg">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="MaturityDate" Title="Lejárat" FormatString="{0:yyyy-MM-dd}">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="MaturityType" Title="Lejárat típusa">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="PartnerId" Title="Partner azonosító">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataInterBankBAndP" Property="IsDomestic" Title="Külföldi/belföldi">
+                </RadzenDataGridColumn>
+            </Columns>
+
+        </RadzenDataGrid>
+
+    </RadzenColumn>
+  </RadzenRow>
+</RadzenStack>
+
+@code{
+    RadzenDataGrid<Models.DataInterBankBAndP> grid = new();
+    List<Models.DataInterBankBAndP>? dataInterBankBandPs = new();
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await dataInterBankBAndPService.GetAsync();
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        dataInterBankBandPs = data ?? [];
+        if (error == "No database connected")
+            navigationManager.NavigateTo("/database-setup");
+    }
+
+    protected async Task ImportClick(MouseEventArgs args)
+    {
+        var path = await DatabaseService.PickFileAsync("Bankközi felvétek és kihelyezések CSV importálása", [("CSV", ["csv"])]);
+        if (path is null) return;
+
+        var (ids, error) = await dataInterBankBAndPService.ImportFromCsvAsync(path);
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+
+        notificationService.Notify(NotificationSeverity.Success, "Siker", $"{ids!.Count} bankközi felvétel/kihelyezés importálva", duration: 3000);
+        StateHasChanged();
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+            var path = await DatabaseService.PickSaveFileAsync("data_inter_bank_b_and_p.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await dataInterBankBAndPService.ExportToCsvAsync(path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Bankközi felvétek és kihelyezések exportálva", duration: 3000);
+        }
+    }
+    protected async Task AddButtonClick(MouseEventArgs args)
+    {
+        await dialogService.OpenAsync<AddDataInterBankBAndP>("Bankközi felvétel/kihelyezés hozzáadása", null);
+        StateHasChanged();
+    }
+    protected async Task EditRow(Models.DataInterBankBAndP args)
+    {
+        await dialogService.OpenAsync<EditDataInterBankBAndP>("Bankközi felvétel/kihelyezés szerkesztése",
+            new Dictionary<string, object?> { { "DataInterBankBAndP", args } });
+        StateHasChanged();
+    }
+
+    protected async Task GridDeleteButtonClick(MouseEventArgs args, Models.DataInterBankBAndP dataInterBankBAndP)
+    {
+        if (await dialogService.Confirm("Biztosan törölni szeretné ezt az adatot?") == true)
+        {
+            var error = await dataInterBankBAndPService.DeleteAsync(dataInterBankBAndP.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Az adat törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+            await grid.Reload();
+        }
+    }
+}

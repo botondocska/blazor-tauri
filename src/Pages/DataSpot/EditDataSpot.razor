@@ -1,0 +1,301 @@
+@page "/edit-dataspot"
+@inject DataSpotService dataSpotService
+@inject EnumService enumService
+@inject PartnerService partnerService
+@inject CurrencyService currencyService
+@inject CurrencyCalculationService currencyCalculationService
+@inherits DialogPageBase
+
+<PageTitle>Azonnali ügyletek szerkesztése</PageTitle>
+
+<RadzenColumn SizeMD=12>
+    <RadzenAlert Shade="Shade.Lighter" Variant="Variant.Filled" Size="AlertSize.Small" AlertStyle="AlertStyle.Danger" Visible="@errorVisible">@errorMessage</RadzenAlert>
+    <RadzenTemplateForm TItem="Models.DataSpot" Data="@(dataSpot)" Visible="@(dataSpot != null)" Submit="@FormSubmit">
+        <RadzenStack>
+
+            <RadzenRow>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Referenciaszám" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(dataSpot!.RefNum)" Name="RefNum" />
+                        </ChildContent>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Értéknap" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDatePicker style="display: block; width: 100%" @bind-Value="@(dataSpot!.ValueDate)" Name="ValueDate" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="ValueDate" Text="Értéknap megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Időpecsét" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDatePicker ShowTime="true" TimeOnly="true" DateFormat="HH:mm:ss" style="display: block; width: 100%" @bind-Value="@(dataSpot!.TimeStamp)" Name="TimeStamp" />
+                        </ChildContent>
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenRow>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Tranzakció típus" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSpot!.TransactionType)"
+                                            Data="transactionTypeValues" Name="TransactionType" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="TransactionType" Text="Tranzakció típus megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Spot" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSpot!.SpotType)"
+                                            Data="spotTypeValues" Name="SpotType" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="SpotType" Text="Spot megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Letéti számla" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSpot!.MarginAccount)"
+                                            Data="marginAccountValues" Name="MarginAccount" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="MarginAccount" Text="Letéti számla megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenRow>
+                <RadzenColumn SizeMD="6">
+                    <RadzenFormField Text="Vett deviza" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown Data="currencies" TextProperty="Iso" ValueProperty="Iso"
+                                            Placeholder="Válasszon egyet!" style="display: block; width: 100%" @bind-Value="@(dataSpot!.BoughtCurrencyIso)"
+                                            Name="BoughtCurrencyIso" Change="@OnValueChanged" TValue="string" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="BoughtCurrencyIso" Text="Vett deviza megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="6">
+                    <RadzenFormField Text="Eladott deviza" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown Data="currencies" TextProperty="Iso" ValueProperty="Iso"
+                                            Placeholder="Válasszon egyet!" style="display: block; width: 100%" @bind-Value="@(dataSpot!.SoldCurrencyIso)"
+                                            Name="SoldCurrencyIso" Change="@OnValueChanged" TValue="string" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="SoldCurrencyIso" Text="Eladott deviza megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenRow>
+                <RadzenColumn SizeMD="6">
+                    <RadzenFormField Text="Vett összeg" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(dataSpot!.BuyAmount)" Name="BuyAmount"
+                                           Change="@((double args) => OnValueChanged(args))" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="BuyAmount" Text="Vett összeg megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="6">
+                    <RadzenFormField Text="Eladott összeg" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(dataSpot!.SellAmount)" Name="SellAmount"
+                                           Change="@((double args) => OnValueChanged(args))" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="SellAmount" Text="Eladott összeg megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenRow>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Vett összeg ($-ban)" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenNumeric style="display: block; width: 100%" Value="@buyAmountInUsd" Disabled="true" Format="0.00" />
+                        </ChildContent>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Eladott összeg ($-ban)" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenNumeric style="display: block; width: 100%" Value="@sellAmountInUsd" Disabled="true" Format="0.00" />
+                        </ChildContent>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Árfolyam" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenNumeric style="display: block; width: 100%" Value="@rateDifference" Disabled="true" Format="0.0000" />
+                        </ChildContent>
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenRow>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Partner azonosító" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown Data="@(partnerIds)" AllowClear=true
+                                            Placeholder="Válasszon egyet!" style="display: block; width: 100%" @bind-Value="@(dataSpot!.PartnerId)" Name="PartnerId" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="PartnerId" Text="Partner megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Külföldi/belföldi" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSpot!.IsDomestic)"
+                                            Data="isDomesticValues" Name="IsDomestic" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="IsDomestic" Text="Hovatartozás megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn SizeMD="4">
+                    <RadzenFormField Text="Bankközi/Egyéb" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSpot!.BankToBank)"
+                                            Data="bankToBankValues" Name="BankToBank" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="BankToBank" Text="Bankközi/Egyéb megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenRow>
+                <RadzenColumn SizeMD="12">
+                    <RadzenFormField Text="Teljesítés" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSpot!.TechnFlag)"
+                                            Data="technFlagValues" Name="TechnFlag" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="TechnFlag" Text="Teljesítés megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenRow>
+                <RadzenColumn SizeMD="12">
+                    <RadzenFormField Text="Tranzakció összevont" Variant="Variant.Filled" style="width: 100%">
+                        <ChildContent>
+                            <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataSpot!.TransactionCompound)"
+                                            Data="transactionCompoundValues" Name="TransactionCompound" />
+                        </ChildContent>
+                        <Helper>
+                            <RadzenRequiredValidator Component="TransactionCompound" Text="Tranzakció összevont voltának megadása kötelező" />
+                        </Helper>
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+        </RadzenStack>
+
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.Start" Gap="0.5rem" style="margin-top: 1rem">
+            <RadzenButton ButtonStyle="ButtonStyle.Success" ButtonType="ButtonType.Submit" Icon="check" Text="Mentés" Variant="Variant.Flat" />
+            <RadzenButton ButtonStyle="ButtonStyle.Light" Text="Mégsem" Variant="Variant.Flat" Click="@CancelButtonClick" />
+        </RadzenStack>
+    </RadzenTemplateForm>
+</RadzenColumn>
+
+@code{
+    [Parameter]
+    public Models.DataSpot? dataSpot { get; set; }
+    protected new string? errorMessage = "Határidős ügylet mentése sikertelen";
+    List<string>? transactionTypeValues, spotTypeValues, marginAccountValues,
+                isDomesticValues, bankToBankValues, technFlagValues,
+                transactionCompoundValues, partnerIds;
+
+    List<Rate> rates = [];
+    List<Currency> currencies = [];
+    double buyAmountInUsd = 0, sellAmountInUsd = 0, rateDifference = 0;
+    protected override async Task OnInitializedAsync()
+    {
+        var (currenciesData, currenciesError) = await currencyService.GetAllAsync();
+        if (currenciesError is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Bankközi/Egyéb értékek lekérése sikertelen: {currenciesError}", duration: 5000);
+            return;
+        }
+        currencies        = currenciesData ?? [];
+
+        partnerIds          = await LoadList(partnerService.GetPartnerIdsAsync);
+        isDomesticValues    = await LoadList(enumService.GetIsDomesticValuesAsync);
+        bankToBankValues     = await LoadList(enumService.GetBankToBankValuesAsync);
+        transactionTypeValues    = await LoadList(enumService.GetTransactionTypeValuesAsync);
+        spotTypeValues           = await LoadList(enumService.GetSpotTypeEnumValuesAsync);
+        transactionCompoundValues = await LoadList(enumService.GetTransactionCompoundValuesAsync);
+        technFlagValues     = await LoadList(enumService.GetTechnFlagValuesAsync);
+        marginAccountValues      = await LoadList(enumService.GetMarginAccountValuesAsync);
+    }
+    protected async Task FormSubmit()
+    {
+        var error = await dataSpotService.UpdateAsync(dataSpot);
+        if (error is not null)
+        {
+            errorVisible = true;
+            errorMessage = error;
+            notificationService.Notify(NotificationSeverity.Error, summary: "Hiba", error, duration: 5000);
+            return;
+        }
+        dialogService.Close(true);
+    }
+
+    protected async Task OnValueChanged(object value)
+    {
+        await UpdateCalculatedValues();
+    }
+    protected async Task UpdateCalculatedValues()
+    {
+        if (dataSpot!.BuyAmount == 0 || dataSpot.SellAmount == 0 ||
+            string.IsNullOrEmpty(dataSpot.BoughtCurrencyIso) ||
+            string.IsNullOrEmpty(dataSpot.SoldCurrencyIso)){
+        return;}
+
+        var boughtCurrency = currencies.FirstOrDefault(s => s.Iso == dataSpot.BoughtCurrencyIso);
+        var soldCurrency = currencies.FirstOrDefault(s => s.Iso == dataSpot.SoldCurrencyIso);
+
+        var (buyInUsd, sellInUsd, rate, error) = await currencyCalculationService.CalculateAllAsync(
+            dataSpot.BuyAmount, boughtCurrency!,
+            dataSpot.SellAmount, soldCurrency!);
+
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, summary: "Hiba", error, duration: 5000);
+            errorVisible = true;
+            errorMessage = error;
+            return;
+        }
+
+        buyAmountInUsd = buyInUsd;
+        sellAmountInUsd = sellInUsd;
+        rateDifference = rate;
+    }
+}

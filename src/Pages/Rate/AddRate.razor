@@ -1,0 +1,71 @@
+@page "/add-rate"
+@inject RateService rateService
+@inject CurrencyService currencyService
+@inherits DialogPageBase
+
+<PageTitle>Add Rate</PageTitle>
+    <RadzenColumn SizeMD=12>
+        <RadzenAlert Shade="Shade.Lighter" Variant="Variant.Flat" Size="AlertSize.Small" AlertStyle="AlertStyle.Danger" Visible="@errorVisible">Árfolyam mentése sikertelen, ellenőrizze a megadott adatokat</RadzenAlert>
+        <RadzenTemplateForm TItem="Models.Rate" Data="@(rate)" Visible="@(rate != null)" Submit="@FormSubmit">
+          <RadzenStack>
+            <RadzenFormField Text="Deviza azonosító" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenDropDown Data="@(currenciesIsos)" AllowClear=true
+                          style="display: block; width: 100%" @bind-Value="@(rate!.CurrencyIso)" Name="CurrencyIso"/>
+              </ChildContent>
+            </RadzenFormField>
+            <RadzenFormField Text="Árfolyam" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(rate!.ExchangeRate)" Name="ExchangeRate" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="ExchangeRate" Text="Árfolyam megadása kötelező" />
+                  </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Banki deviza egység" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(rate!.Unit)" Name="Unit" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="Unit" Text="Banki deviza egység megadása kötelező" />
+                  </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Napijelentés egység" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(rate!.NpjUnit)" Name="NpjUnit" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="NpjUnit" Text="Napijelentés egység megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+          </RadzenStack>
+          <RadzenStack style="margin-top:1rem;" Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                    <RadzenButton ButtonStyle="ButtonStyle.Primary" ButtonType="ButtonType.Submit" Icon="save" Text="Mentés" Variant="Variant.Flat" />
+                    <RadzenButton ButtonStyle="ButtonStyle.Light" Text="Mégse" Variant="Variant.Flat" Click="@CancelButtonClick"  />
+          </RadzenStack>
+        </RadzenTemplateForm>
+    </RadzenColumn>
+
+@code {
+    Models.Rate rate = new();
+    protected new string? errorMessage = "Árfolyam mentése sikertelen";
+    List<string>? currenciesIsos;
+
+    protected override async Task OnInitializedAsync()
+    {
+        currenciesIsos = await LoadList(currencyService.GetCurrencyIsosAsync);
+    }
+
+    protected async Task FormSubmit()
+    {
+        var (_, error) = await rateService.InsertAsync(rate);
+        if (error is not null)
+        {
+            errorVisible = true;
+            errorMessage = error;
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+        dialogService.Close(true);
+    }
+}

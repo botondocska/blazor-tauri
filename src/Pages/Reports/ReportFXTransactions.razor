@@ -1,0 +1,121 @@
+@page "/make-report-fx-transactions"
+@inject AppSettingsService appSettingsService
+@inject DatabaseService databaseService
+@inject NotificationService notificationService
+@inject CFsService cFsService
+
+<PageTitle>FX tranzakciók jelentés</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="FX tranzakciók jelentés" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+        <RadzenColumn SizeMD=12>
+            <RadzenDataGrid @ref="grid" ColumnWidth="200px" AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+                            Data="@(reportFXTransactions)" TItem="Models.FXTransaction">
+                <Columns>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="ReportDate" Title="Jelentés nap"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="ValueDate" Title="Értéknap"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="BoughtCurrencyIso" Title="Vett deviza"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="BuyAmount" Title="Vett összeg"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="SoldCurrencyIso" Title="Eladott deviza"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="SellAmount" Title="Eladott összeg"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="MaturityDate" Title="Lejárat"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="SwsType" Title="SWS típus"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="PartnerId" Title="Partner azonosító"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="IsDomestic" Title="Külföld/belföld"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="BankToBank" Title="Bankközi/Egyéb"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="RefNum" Title="Referenciaszám"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="Otc" Title="OTC"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="BuySw" Title="Vett (határidős) összeg"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="SellSw" Title="Eladott (határidős) összeg "/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="TransactionType" Title="Tranzakció típus"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="SpotType" Title="Spot típus"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="TransactionCompound" Title="Összetett tranzakció"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="TechnFlag" Title="Technikai jelző"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="MarginAccount" Title="Letéti számla"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="TimeStamp" Title="Időpecsét"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="EventType" Title="Üzlettípus"/>
+                    <RadzenDataGridColumn TItem="Models.FXTransaction" Property="OptionFee" Title="Opciós díj"/>
+                </Columns>
+            </RadzenDataGrid>
+        </RadzenColumn>
+    </RadzenRow>
+</RadzenStack>
+
+
+@code {
+    protected RadzenDataGrid<FXTransaction> grid = null!;
+    protected List<FXTransaction> reportFXTransactions = [];
+    [CascadingParameter]
+    protected AppSettings? appsettings { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (appsettings is null)
+        {
+            var (appsettingsData, appsettingsError) = await appSettingsService.GetAsync(1);
+            if (appsettingsError is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Beállítások lekérése sikertelen: {appsettingsError}", duration: 5000);
+                return;
+            }
+            appsettings = appsettingsData;
+        }
+
+        var (reportFXTransactionsData, reportError) = await cFsService.GetFXTransactions(appsettings.ReportDate);
+        if (reportError is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Riport lekérése sikertelen: {reportError}", duration: 5000);
+            return;
+        }
+        reportFXTransactions = reportFXTransactionsData ?? [];
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (appsettings is null)
+        {
+            var (appsettingsData, appsettingsError) = await appSettingsService.GetAsync(1);
+            if (appsettingsError is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Beállítások lekérése sikertelen: {appsettingsError}", duration: 5000);
+                return;
+            }
+            appsettings = appsettingsData;
+        }
+
+        if (appsettings is null) return;
+
+        var (reportFXTransactionsData, reportError) = await cFsService.GetFXTransactions(appsettings.ReportDate);
+        if (reportError is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Riport lekérése sikertelen: {reportError}", duration: 5000);
+            return;
+        }
+        reportFXTransactions = reportFXTransactionsData ?? [];
+    }
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+        var path = await databaseService.PickSaveFileAsync("fx_transactions.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await cFsService.ExportFXTransactionsToCsvAsync(appsettings.ReportDate, path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Azonnali ügyletek exportálva", duration: 3000);
+        }
+    }
+}

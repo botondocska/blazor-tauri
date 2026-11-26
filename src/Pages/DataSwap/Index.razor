@@ -1,0 +1,143 @@
+@page "/data-swaps"
+@inject DialogService dialogService
+@inject NavigationManager navigationManager
+@inject DataSwapService dataSwapService
+@inject PartnerService partnerService
+@inject DatabaseService DatabaseService
+@inject NotificationService notificationService
+
+
+<PageTitle>Swap ügyletek</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Swap ügyletek" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+                <RadzenButton Icon="upload" Text="Import" Click="@ImportClick" Variant="Variant.Flat" Shade="Shade.Lighter" />
+                <RadzenButton Icon="add_circle_outline" Text="Felvétel" Click="@AddButtonClick" Variant="Variant.Flat" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="200px"   AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(dataSwaps)" TItem="Models.DataSwap" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Filterable="false" Sortable="false" Width="70px" TextAlign="TextAlign.Center">
+                    <Template Context="dataSwap">
+
+                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => GridDeleteButtonClick(args, dataSwap)) @onclick:stopPropagation="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="Partner.PartnerId" Title="Partner azonosító" Frozen="true"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="ValueDate" Title="Értéknap" FormatString="{0:yyyy-MM-dd}"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="BoughtCurrencyIso" Title="Vett deviza"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="BuyAmount" Title="Vett összeg"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="SoldCurrencyIso" Title="Eladott deviza"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="SellAmount" Title="Eladott összeg"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="IsDomestic" Title="Külföld/Belföld"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="BankToBank" Title="Bankközi/Egyéb"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="RefNum" Title="Referenciaszám"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="TransactionType" Title="Tranzakció típus"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="SpotType" Title="Spot típus"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="TransactionCompound" Title="Összetett tranzakció"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="TechnFlag" Title="Technikai jelző"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="MarginAccount" Title="Letéti számla"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="TimeStamp" Title="Időpecsét" FormatString="{0:HH:mm:ss}"/>
+
+
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="MaturityDate" Title="Lejárat" FormatString="{0:yyyy-MM-dd}"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="SwsType" Title="prompt láb típus"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="Otc" Title="OTC"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="BuySw" Title="Vett összeg (határidős)"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="SellSw" Title="Eladott összeg (határidős)"/>
+                <RadzenDataGridColumn TItem="Models.DataSwap" Property="SwtType" Title="Lejárati típus"/>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenColumn>
+  </RadzenRow>
+</RadzenStack>
+
+@code
+{
+    RadzenDataGrid<Models.DataSwap> grid = new();
+    List<Models.DataSwap>? dataSwaps = new();
+    List<Models.Partner> partners = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await dataSwapService.GetAllAsync();
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        dataSwaps = data ?? [];
+        if (error == "No database connected")
+            navigationManager.NavigateTo("/database-setup");
+
+        var (partnersData, partnersError) = await partnerService.GetAllAsync();
+        if (partnersError is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", partnersError, duration: 5000);
+        partners = partnersData ?? [];
+    }
+    protected async Task ImportClick(MouseEventArgs args)
+    {
+        var path = await DatabaseService.PickFileAsync("Swap ügyletek CSV importálása", [("CSV", ["csv"])]);
+        if (path is null) return;
+
+        var (ids, error) = await dataSwapService.ImportFromCsvAsync(path);
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+
+        notificationService.Notify(NotificationSeverity.Success, "Siker", $"{ids!.Count} Swap ügyletek importálva", duration: 3000);
+        await grid.Reload();
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+            var path = await DatabaseService.PickSaveFileAsync("swaps.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await dataSwapService.ExportToCsvAsync(path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Swap ügyletek exportálva", duration: 3000);
+        }
+    }
+    protected async Task AddButtonClick(MouseEventArgs args)
+    {
+        await dialogService.OpenAsync<AddDataSwap>("Swap ügylet hozzáadása", null);
+        await grid.Reload();
+    }
+
+    protected async Task EditRow(Models.DataSwap args)
+    {
+        await dialogService.OpenAsync<EditDataSwap>("Swap ügylet szerkesztése",
+            new Dictionary<string, object?> { { "DataSwap", args } });
+    }
+
+    protected async Task GridDeleteButtonClick(MouseEventArgs args, Models.DataSwap spot)
+    {
+        if (await dialogService.Confirm("Biztosan törölni szeretné ezt az adatot?") == true)
+        {
+            var error = await dataSwapService.DeleteAsync(spot.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Az adat törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+            await grid.Reload();
+        }
+    }
+}

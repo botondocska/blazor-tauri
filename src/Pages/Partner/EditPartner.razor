@@ -1,0 +1,139 @@
+@page "/edit-partner"
+@inject EnumService enumService
+@inject CurrencyService currencyService
+@inject PartnerService partnerService
+@inherits DialogPageBase
+
+<PageTitle>Partner szerkeztése</PageTitle>
+    <RadzenColumn SizeMD=12>
+    <RadzenAlert Shade="Shade.Lighter" Variant="Variant.Flat" Size="AlertSize.Small" AlertStyle="AlertStyle.Danger" Visible="@errorVisible">@errorMessage</RadzenAlert>
+    <RadzenTemplateForm TItem="Models.Partner" Data="@(partner)" Visible="@(partner != null)" Submit="@FormSubmit">
+          <RadzenStack>
+            <RadzenFormField Text="Partner azonosító" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(partner!.PartnerId)" Name="PartnerId" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="PartnerId" Text="Partner azonosító megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Partnernév" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(partner!.PartnerName)" Name="PartnerName" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="PartnerName" Text="Partnernév megadása kötelező" />
+                  </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Bankközi/Egyéb" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(partner!.BankToBank)" Data="bank2BankValues" Name="Bank2Bank" />
+                </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="Bank2Bank" Text="Bankközi/Egyéb megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Belföldi/Külföldi" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(partner!.IsDomestic)" Data="isDomesticValues" Name="IsDomestic" />
+                </ChildContent>
+                <Helper>
+                    <RadzenRequiredValidator Component="IsDomestic" Text="Belföldi/Külföldi megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Giro" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(partner!.Giro)" Name="Giro" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="Giro" Text="Giro megadása kötelező" />
+                  </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Deviza azonosító" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenDropDown Data="@(currencyIsos)" AllowClear=true
+                          style="display: block; width: 100%" @bind-Value="@(partner!.CurrencyIso)" Name="Iso"/>
+              </ChildContent>
+            </RadzenFormField>
+            <RadzenFormField Text="Swift" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(partner!.Swift)" Name="Swift" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="Swift" Text="Swift megadása kötelező" />
+                  </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Telefonszám" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(partner!.TelephoneNumber)" Name="TelephoneNum" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="TelephoneNum" Text="Telefonszám megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Város" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(partner!.City)" Name="City" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="City" Text="Város megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Irányítószám" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(partner!.PostalCode)" Name="PostalCode" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="PostalCode" Text="Irányítószám megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Cím" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(partner!.Address)" Name="Address" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="Address" Text="Cím megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Elérhetőség" Variant="Variant.Filled">
+                  <ChildContent>
+                    <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(partner!.Contact)" Name="Contact" />
+                  </ChildContent>    
+                  <Helper>
+                    <RadzenRequiredValidator Component="Contact" Text="Elérhetőség megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+          </RadzenStack>
+          <RadzenStack style="margin-top:1rem;" Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                    <RadzenButton ButtonStyle="ButtonStyle.Primary" ButtonType="ButtonType.Submit" Icon="save" Text="Mentés" Variant="Variant.Flat" />
+                    <RadzenButton ButtonStyle="ButtonStyle.Light" Text="Mégse" Variant="Variant.Flat" Click="@CancelButtonClick"  />
+          </RadzenStack>
+        </RadzenTemplateForm>
+    </RadzenColumn>
+
+@code {
+    [Parameter]
+    public Models.Partner? partner { get; set; }
+    protected new string? errorMessage = "Partner mentése sikertelen";
+    List<string>? mnbStandardValues, bank2BankValues, isDomesticValues, currencyIsos;
+    protected override async Task OnInitializedAsync()
+    {
+        currencyIsos = await LoadList(currencyService.GetCurrencyIsosAsync);
+        mnbStandardValues = await LoadList(enumService.GetMnbStandardValuesAsync);
+        bank2BankValues = await LoadList(enumService.GetBankToBankValuesAsync);
+        isDomesticValues = await LoadList(enumService.GetIsDomesticValuesAsync);
+    }
+    protected async Task FormSubmit()
+    {
+        var error = await partnerService.UpdateAsync(partner!);
+        if (error is not null)
+        {
+            errorMessage = error;
+            errorVisible = true;
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+        dialogService.Close(partner);
+    }
+
+}

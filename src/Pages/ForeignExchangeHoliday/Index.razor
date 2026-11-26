@@ -1,0 +1,57 @@
+@page "/fx-dates"
+@inject Services.ForeignExchangeHolidayService fxHolidayService
+@inject NotificationService notificationService
+@inject DialogService dialogService
+
+<PageTitle>Deviza szabadnapok</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Deviza szabadnapok" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="Excel" Value="xlsx" />
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="200px"   AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(foreignExchangeHolidays)" TItem="ForeignExchangeHoliday" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="ForeignExchangeHoliday" Property="CurrencyIso" Title="Deviza azonosító">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ForeignExchangeHoliday" Property="Holidays" Title="Szabadnap">
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenColumn>
+  </RadzenRow>
+</RadzenStack>
+
+@code {
+    RadzenDataGrid<ForeignExchangeHoliday> grid = new();
+    List<ForeignExchangeHoliday>? foreignExchangeHolidays = new();
+    string? errorMsg;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        (foreignExchangeHolidays, errorMsg) = await fxHolidayService.GetAllAsync();
+    }
+
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+
+    }
+    private void EditRow(ForeignExchangeHoliday holiday)
+    {
+        /*await dialogService.OpenAsync<EditForeignExchangeHoliday>("FX szabadnap szerkesztése", 
+            new Dictionary<string, object?> { { "ForeignExchangeHoliday", args } });*/
+    }
+}

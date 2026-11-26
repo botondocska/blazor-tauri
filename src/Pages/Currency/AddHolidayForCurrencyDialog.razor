@@ -1,0 +1,179 @@
+@page "/holidays-dialog"
+@inject DialogService dialogService
+@inject NotificationService notificationService
+@inject ForeignExchangeHolidayService ForeignExchangeDateService
+
+<RadzenStack Spacing="2">
+    <RadzenText TextStyle="TextStyle.H6">@CurrencyDescription (@currencyIso) szabadnapok</RadzenText>
+
+    <RadzenRow>
+        <RadzenColumn Size="12" SizeMD="8">
+            <RadzenCard>
+                <RadzenDatePicker TValue="DateTime?" @bind-Value="selectedDate"
+                                  DateRender="@DateRender" DateFormat="yyyy-MM-dd" Style="width: 100%;"
+                                  Change="@OnDatePickerChange" />
+            </RadzenCard>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="4">
+            <RadzenStack>
+                <RadzenButton Text="Add Date" Icon="add" Click="@AddHoliday"
+                              ButtonStyle="ButtonStyle.Primary" Style="width: 100%;" />
+                <RadzenButton Text="Remove Date" Icon="remove" Click="@RemoveHoliday"
+                              ButtonStyle="ButtonStyle.Danger" Style="width: 100%;" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <RadzenText TextStyle="TextStyle.Subtitle1">Felvett szabadnapok:</RadzenText>
+    @if (holidays != null && holidays.Any())
+    {
+        <RadzenDataList WrapItems="false" AllowPaging="false" Data="@holidays.OrderBy(d => d.Holiday)" TItem="ForeignExchangeHoliday">
+            <Template Context="holiday">
+                <div class="holiday-item @(IsSelected(holiday.Holiday) ? "selected-holiday" : "")"
+                        @onclick="@(() => SelectHoliday(holiday.Holiday))">
+                    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Center">
+                        <RadzenText TextStyle="TextStyle.Body1">@holiday.Holiday</RadzenText>
+                        <RadzenIcon Icon="event" />
+                    </RadzenStack>
+                </div>
+            </Template>
+        </RadzenDataList>
+    }
+    else
+    {
+        <RadzenText>Nincsenek szabadnapok felvéve ehhez a devizához</RadzenText>
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Class="mt-3">
+        <RadzenButton Text="Close" Click="@CloseDialog" ButtonStyle="ButtonStyle.Light" />
+    </RadzenStack>
+</RadzenStack>
+
+<style>
+    .holiday-item {
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: all 0.2s ease;
+    }
+
+        .holiday-item:hover {
+            background-color: inherit;
+        }
+
+    .selected-holiday {
+        background-color: inherit;
+        border-left: 3px solid #1976d2;
+        border-color: #1976d2;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public string? currencyIso { get; set; }
+
+    [Parameter]
+    public string? CurrencyDescription { get; set; }
+    private DateTime? selectedDate = DateTime.Today;
+    private List<ForeignExchangeHoliday>? holidays = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadHolidays();
+    }
+
+    private async Task LoadHolidays()
+    {
+        var (data, error) = await ForeignExchangeDateService.GetHolidaysForCurrencyAsync(currencyIso!);
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Error", error, duration: 5000);
+        holidays = data?.Where(h => h.CurrencyIso == currencyIso).ToList() ?? [];
+    }
+
+    private void DateRender(DateRenderEventArgs args)
+    {
+        DateOnly date = DateOnly.FromDateTime(args.Date);
+        bool isHoliday = (holidays ?? []).Any(h => DateOnly.Parse(h.Holiday) == date);
+
+        if (isHoliday)
+        {
+            args.Attributes.Add("style", "background-color: #2196f3; border-radius: 50%;");
+        }
+
+        if (selectedDate.HasValue && date == DateOnly.FromDateTime(selectedDate.Value))
+        {
+            string existingStyle = args.Attributes.ContainsKey("style") ? args.Attributes["style"] + " " : "";
+            args.Attributes["style"] = existingStyle + "outline: 2px solid #1976d2;";
+        }
+    }
+
+    private void OnDatePickerChange(DateTime? value)
+    {
+        selectedDate = value;
+        StateHasChanged();
+    }
+
+    private bool IsSelected(string holiday)
+    {
+        return selectedDate.HasValue && DateOnly.Parse(holiday) == DateOnly.FromDateTime(selectedDate.Value);
+    }
+
+    private async Task AddHoliday()
+    {
+        if (selectedDate.HasValue)
+        {
+            string holiday = DateOnly.FromDateTime(selectedDate.Value).ToString("yyyy-MM-dd");
+
+            var fxDate = new ForeignExchangeHoliday
+            {
+                CurrencyIso = currencyIso!,
+                Holiday = holiday
+            };
+
+            var (_, error) = await ForeignExchangeDateService.InsertAsync(fxDate);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Error", $"a szabadnap hozzáadása sikertelen: {error}", duration: 5000);
+                return;
+            }
+
+            await LoadHolidays();
+            notificationService.Notify(NotificationSeverity.Success, "Siker", $"{holiday} hozzáadva mint szabadnap", duration: 3000);
+        }
+    }
+
+    private async Task RemoveHoliday()
+    {
+        if (selectedDate.HasValue)
+        {
+            string holiday = DateOnly.FromDateTime(selectedDate.Value).ToString("yyyy-MM-dd");
+            var holidayToRemove = holidays?.FirstOrDefault(h => h.Holiday == holiday);
+
+            if (holidayToRemove == null)
+            {
+                notificationService.Notify(NotificationSeverity.Warning, "Warning", "Ez a nap nincs megjelölve mint szabadnap", duration: 3000);
+                return;
+            }
+
+            var error = await ForeignExchangeDateService.DeleteAsync(holidayToRemove.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Error", $"a szabadnap törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+
+            await LoadHolidays();
+            notificationService.Notify(NotificationSeverity.Success, "Success", $"{holiday} törölve a szabadnapok közül", duration: 3000);
+        }
+    }
+
+    private void SelectHoliday(string holiday)
+    {
+        selectedDate = DateOnly.Parse(holiday).ToDateTime(new TimeOnly(0, 0));
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void CloseDialog()
+    {
+        dialogService.Close();
+    }
+}

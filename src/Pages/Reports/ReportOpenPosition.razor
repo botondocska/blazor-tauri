@@ -1,0 +1,157 @@
+﻿@page "/make-report-openposition"
+<!--
+<PageTitle>Nyitott pozíciók</PageTitle>
+
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenText Text="Jelentés a nyitott pozíciókról" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+    </RadzenRow>
+    <RadzenRow AlignItems="AlignItems.Center" class="mt-4">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Nyitott pozíció" TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Pozíciók exportálása" Click="@ExportPositionsClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="Excel" Value="xlsx" />
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenDataGrid @ref="grid0" Data="@OpenPositions" TItem="Models.OpenPosition" AllowPaging="true" PageSize="15"
+                    AllowSorting="true" AllowFiltering="true" FilterMode="FilterMode.Advanced">
+        <Columns>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="CurrencyID" Title="Currency" />
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetBalance" Title="Net Balance">
+                <Template Context="data">
+                    @data.NetBalance
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetDepo" Title="Net Depo">
+                <Template Context="data">
+                    @data.NetDepo
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetOtherLoan" Title="Net Other Loan">
+                <Template Context="data">
+                    @data.NetOtherLoan
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetOther" Title="Net Other">
+                <Template Context="data">
+                    @data.NetOther
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="InBalancePos" Title="In Balance Pos">
+                <Template Context="data">
+                    <b>@data.InBalancePos</b>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetForward" Title="Net Forward">
+                <Template Context="data">
+                    @data.NetForward
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetSpot" Title="Net Spot">
+                <Template Context="data">
+                    @data.NetSpot
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetGaranty" Title="Net Garanty">
+                <Template Context="data">
+                    @data.NetGaranty
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetFuture" Title="Net Future">
+                <Template Context="data">
+                    @data.NetFuture
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetOption" Title="Net Option">
+                <Template Context="data">
+                    @data.NetOption
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="NetEquity" Title="Net Equity">
+                <Template Context="data">
+                    <b>@data.NetEquity</b>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Models.OpenPosition" Property="TotalNetPos" Title="Total Net Pos">
+                <Template Context="data">
+                    <b>@data.TotalNetPos</b>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+
+    <RadzenRow AlignItems="AlignItems.Center" class="mt-4">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Teljes nyitott pozíció összesen" TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Összesítés exportálása" Click="@ExportSummaryClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="Excel" Value="xlsx" />
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <RadzenTable AllowAlternatingRows="true" GridLines="DataGridGridLines.Both" Style="width: 100%">
+        <RadzenTableHeader>
+            <RadzenTableHeaderRow>
+                <RadzenTableHeaderCell Width="180px">
+                    Pozíció típus
+                </RadzenTableHeaderCell>
+                <RadzenTableHeaderCell>
+                    Mérleg szerinti pozíció
+                </RadzenTableHeaderCell>
+                <RadzenTableHeaderCell>
+                    Teljes nyitott pozíció
+                </RadzenTableHeaderCell>
+            </RadzenTableHeaderRow>
+        </RadzenTableHeader>
+        <RadzenTableBody>
+            @if (OpenPositionSum != null)
+            {
+                <RadzenTableRow>
+                    <RadzenTableCell>
+                        Hosszú nyitott pozíció
+                    </RadzenTableCell>
+                    <RadzenTableCell>
+                        <b>@OpenPositionSum.InBalanceLongPos</b>
+                    </RadzenTableCell>
+                    <RadzenTableCell>
+                        <b>@OpenPositionSum.TotalNetLongPos</b>
+                    </RadzenTableCell>
+                </RadzenTableRow>
+                <RadzenTableRow>
+                    <RadzenTableCell>
+                        Rövid nyitott pozíció
+                    </RadzenTableCell>
+                    <RadzenTableCell>
+                        <b>@OpenPositionSum.InBalanceShortPos</b>
+                    </RadzenTableCell>
+                    <RadzenTableCell>
+                        <b>@OpenPositionSum.TotalNetShortPos</b>
+                    </RadzenTableCell>
+                </RadzenTableRow>
+                <RadzenTableRow>
+                    <RadzenTableCell>
+                        Teljes nyitott pozíció
+                    </RadzenTableCell>
+                    <RadzenTableCell>
+                        <b>@OpenPositionSum.InBalanceTotalPos</b>
+                    </RadzenTableCell>
+                    <RadzenTableCell>
+                        <b>@OpenPositionSum.TotalTotalPos</b>
+                    </RadzenTableCell>
+                </RadzenTableRow>
+            }
+        </RadzenTableBody>
+    </RadzenTable>
+</RadzenStack>
+-->

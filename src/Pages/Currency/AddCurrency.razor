@@ -1,0 +1,104 @@
+@page "/add-currency"
+@inject CurrencyService currencyService
+@inject EnumService enumService
+@inherits DialogPageBase
+
+<PageTitle>Add Currency</PageTitle>
+<RadzenColumn SizeMD=12>
+    <RadzenAlert Shade="Shade.Lighter" Variant="Variant.Flat" Size="AlertSize.Small" AlertStyle="AlertStyle.Danger" Visible="@errorVisible">@errorMessage</RadzenAlert>
+    <RadzenTemplateForm TItem="Models.Currency" Data="@(currency)" Visible="@(currency != null)" Submit="@FormSubmit">
+        <RadzenRow style="margin-bottom: 1rem">
+            <RadzenColumn SizeMD="3">
+                <RadzenLabel Text="Deviza azonosító" Component="Iso" style="width: 100%" />
+            </RadzenColumn>
+            <RadzenColumn SizeMD="9" >
+                <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(currency!.Iso)" Name="Iso" />
+                <RadzenRequiredValidator Component="Iso" Text="ISO megadása kötelező" />
+            </RadzenColumn>
+        </RadzenRow>
+        <RadzenRow style="margin-bottom: 1rem">
+            <RadzenColumn SizeMD="3">
+                <RadzenLabel Text="Megnevezés" Component="Description" style="width: 100%" />
+            </RadzenColumn>
+            <RadzenColumn SizeMD="9">
+                <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(currency!.Description)" Name="Description" />
+                <RadzenRequiredValidator Component="Description" Text="Description megadása kötelező" />
+            </RadzenColumn>
+        </RadzenRow>
+        <RadzenRow style="margin-bottom: 1rem">
+            <RadzenColumn SizeMD="3">
+                <RadzenLabel Text="Jegyzési egység" Component="Unit" style="width: 100%" />
+            </RadzenColumn>
+            <RadzenColumn SizeMD="9">
+                <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(currency!.Unit)" Name="Unit" />
+            </RadzenColumn>
+        </RadzenRow>
+        <RadzenRow style="margin-bottom: 1rem">
+            <RadzenColumn SizeMD="3">
+                <RadzenLabel Text="Napijelentés egység" Component="NpjUnit" style="width: 100%" />
+            </RadzenColumn>
+            <RadzenColumn SizeMD="9">
+                <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(currency!.NpjUnit)" Name="NpjUnit" />
+                <RadzenRequiredValidator Component="NpjUnit" Text="NpjUnit megadása kötelező" />
+            </RadzenColumn>
+        </RadzenRow>
+        <RadzenRow style="margin-bottom: 1rem">
+            <RadzenColumn SizeMD="3">
+                <RadzenLabel Text="MNB Standard" Component="MnbStandard" style="width: 100%" />
+            </RadzenColumn>
+            <RadzenColumn SizeMD="9" style="display: flex; align-items: center;">
+                <RadzenDropDown @bind-Value="@(currency!.MnbStandard)" Name="MnbStandard" style="margin-right: 8px;" Data="@mnbStandardValues" />
+                <RadzenRequiredValidator Component="MnbStandard" Text="MnbStandard megadása kötelező" />
+            </RadzenColumn>
+        </RadzenRow>
+        <RadzenRow style="margin-bottom: 1rem">
+            <RadzenColumn SizeMD="3">
+                <RadzenLabel Text="Banki deviza kód" Component="DownloadKey" style="width: 100%" />
+            </RadzenColumn>
+            <RadzenColumn SizeMD="9">
+                <RadzenTextBox style="display: block; width: 100%" @bind-Value="@(currency!.DownloadKey)" Name="DownloadKey" />
+                <RadzenRequiredValidator Component="DownloadKey" Text="DownloadKey megadása kötelező" />
+            </RadzenColumn>
+        </RadzenRow>
+        <RadzenRow style="margin-bottom: 1rem">
+            <RadzenColumn SizeMD="3">
+                <RadzenLabel Text="Banki deviza egység" Component="DownloadUnit" style="width: 100%" />
+            </RadzenColumn>
+            <RadzenColumn SizeMD="9">
+                <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(currency!.DownloadUnit)" Name="DownloadUnit" />
+                <RadzenRequiredValidator Component="DownloadUnit" Text="DownloadUnit megadása kötelező" />
+            </RadzenColumn>
+        </RadzenRow>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+            <RadzenButton ButtonStyle="ButtonStyle.Primary" ButtonType="ButtonType.Submit" Icon="save" Text="Mentés" Variant="Variant.Flat" />
+            <RadzenButton ButtonStyle="ButtonStyle.Light" Text="Mégse" Variant="Variant.Flat" Click="@CancelButtonClick" />
+        </RadzenStack>
+    </RadzenTemplateForm>
+</RadzenColumn>
+
+@code {
+    Models.Currency currency = new();
+    protected new string? errorMessage = "Deviza mentése sikertelen";
+    List<string>? mnbStandardValues = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await enumService.GetMnbStandardValuesAsync();
+        if (error is not null) {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        }
+        mnbStandardValues = data ?? [];
+    }
+    protected async Task FormSubmit()
+    {
+        var (_, error) = await currencyService.InsertAsync(currency);
+        if (error is not null)
+        {
+            errorVisible = true;
+            errorMessage = error;
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+        dialogService.Close(true);
+    }
+}

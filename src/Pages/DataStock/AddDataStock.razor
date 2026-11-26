@@ -1,0 +1,82 @@
+@page "/add-data-stock"
+@inject EnumService enumService
+@inject CurrencyService currencyService
+@inject DataStockService dataStockService
+@inherits DialogPageBase
+
+<PageTitle>Állományi adat hozzáadása</PageTitle>
+    <RadzenColumn SizeMD=12>
+        <RadzenAlert Shade="Shade.Lighter" Variant="Variant.Flat" Size="AlertSize.Small" AlertStyle="AlertStyle.Danger" Visible="@errorVisible">@errorMessage</RadzenAlert>
+        <RadzenTemplateForm TItem="Models.DataStock" Data="@(dataStock)" Visible="@(dataStock != null)" Submit="@FormSubmit">
+        <RadzenStack>
+            <RadzenFormField Text="Értéknap" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDatePicker style="display: block; width: 100%" @bind-Value="@(dataStock!.ValueDate)" Name="ValueDate" />
+                </ChildContent>
+                <Helper>
+                    <RadzenRequiredValidator Component="ValueDate" Text="Értéknap megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Összeg" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenNumeric style="display: block; width: 100%" @bind-Value="@(dataStock!.Amount)" Name="Amount" />
+                </ChildContent>
+                <Helper>
+                    <RadzenRequiredValidator Component="Amount" Text="Összeg megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Külföldi/Belföldi" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataStock!.IsDomestic)" Data="@(isDomesticValues)" Name="IsDomestic" />
+                </ChildContent>
+                <Helper>
+                    <RadzenRequiredValidator Component="IsDomestic" Text="Külföldi/Belföldi megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+            <RadzenFormField Text="Deviza" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDropDown Data="@(currenciesIsos)" AllowClear=true
+                                    style="display: block; width: 100%" @bind-Value="@(dataStock!.CurrencyIso)" Name="CurrencyIso" />
+                </ChildContent>
+            </RadzenFormField>
+            <RadzenFormField Text="Állomány típus" Variant="Variant.Filled">
+                <ChildContent>
+                    <RadzenDropDown style="display: block; width: 100%" @bind-Value="@(dataStock!.StockTitle)" Data="@(stockTitleValues)" Name="StockTitle" />
+                </ChildContent>
+                <Helper>
+                    <RadzenRequiredValidator Component="StockTitle" Text="Állomány típus megadása kötelező" />
+                </Helper>
+            </RadzenFormField>
+        </RadzenStack>
+        <RadzenStack style="margin-top:1rem;" Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+            <RadzenButton ButtonStyle="ButtonStyle.Primary" ButtonType="ButtonType.Submit" Icon="save" Text="Mentés" Variant="Variant.Flat"/>
+            <RadzenButton ButtonStyle="ButtonStyle.Light" Text="Mégse" Variant="Variant.Flat" Click="@CancelButtonClick"  />
+          </RadzenStack>
+        </RadzenTemplateForm>
+    </RadzenColumn>
+
+@code{
+    public Models.DataStock? dataStock = new();
+    protected new string? errorMessage = "Állományi adat mentése sikertelen";
+
+    List<string>? currenciesIsos, isDomesticValues, stockTitleValues;
+    protected override async Task OnInitializedAsync()
+    {
+        currenciesIsos = await LoadList(currencyService.GetCurrencyIsosAsync);
+        isDomesticValues = await LoadList(enumService.GetIsDomesticValuesAsync);
+        stockTitleValues = await LoadList(enumService.GetStockStockTitleValuesAsync);
+    }
+
+    protected async Task FormSubmit()
+    {
+        var (_, error) = await dataStockService.InsertAsync(dataStock!);
+        if (error is not null)
+        {
+            errorVisible = true;
+            errorMessage = error;
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+        dialogService.Close(true);
+    }
+}

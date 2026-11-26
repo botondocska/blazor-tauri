@@ -1,0 +1,125 @@
+@page "/partners"
+@inject DialogService dialogService
+@inject NavigationManager navigationManager
+@inject PartnerService partnerService
+@inject DatabaseService DatabaseService
+@inject EnumService EnumService
+@inject NotificationService notificationService
+
+<PageTitle>Partnerek</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Partnerek" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+                <RadzenButton Icon="upload" Text="Import" Click="@ImportClick" Variant="Variant.Flat" Shade="Shade.Lighter" />
+                <RadzenButton Icon="add_circle_outline" Text="Felvétel" Click="@AddButtonClick" Variant="Variant.Flat" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="200px"   AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(partners)" TItem="Models.Partner" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="Models.Partner" Filterable="false" Sortable="false" Width="70px" TextAlign="TextAlign.Center">
+                    <Template Context="partner">
+
+                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => GridDeleteButtonClick(args, partner)) @onclick:stopPropagation="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="PartnerId" Title="Partner azonosító"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="PartnerName" Title="Partner név"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="BankToBank" Title="Bank/Egyéb ügyfél"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="IsDomestic" Title="Külföldi/belföldi"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="Giro" Title="Giro"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="CurrencyIso" Title="Deviza"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="Swift" Title="Swift kód"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="TelephoneNumber" Title="Telefon"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="City" Title="Város"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="PostalCode" Title="Irányítószám"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="Address" Title="Cím"/>
+                <RadzenDataGridColumn TItem="Models.Partner" Property="Contact" Title="Elérhetőség"/>
+            </Columns>
+
+        </RadzenDataGrid>
+
+    </RadzenColumn>
+  </RadzenRow>
+</RadzenStack>
+
+@code{
+    RadzenDataGrid<Models.Partner> grid = new();
+    List<Models.Partner>? partners = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await partnerService.GetAllAsync();
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        partners = data ?? [];
+        if (error == "No database connected")
+            navigationManager.NavigateTo("/database-setup");
+    }
+    protected async Task ImportClick(MouseEventArgs args)
+    {
+        var path = await DatabaseService.PickFileAsync("Partner CSV importálása", [("CSV", ["csv"])]);
+        if (path is null) return;
+
+        var (ids, error) = await partnerService.ImportFromCsvAsync(path);
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+
+        notificationService.Notify(NotificationSeverity.Success, "Siker", $"{ids!.Count} partner importálva", duration: 3000);
+        await grid.Reload();
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+            var path = await DatabaseService.PickSaveFileAsync("partners.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await partnerService.ExportToCsvAsync(path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Partnerek exportálva", duration: 3000);
+        }
+    }
+    protected async Task AddButtonClick(MouseEventArgs args)
+    {
+        await dialogService.OpenAsync<AddPartner>("Partner hozzáadása", null);
+        await grid.Reload();
+    }
+    protected async Task EditRow(Models.Partner args)
+    {
+        await dialogService.OpenAsync<EditPartner>("Partner szerkesztése",
+            new Dictionary<string, object?> { { "Partner", args } });
+    }
+
+    protected async Task GridDeleteButtonClick(MouseEventArgs args, Models.Partner partner)
+    {
+        if (await dialogService.Confirm("Biztosan törölni szeretné ezt az adatot?") == true)
+        {
+            var error = await partnerService.DeleteAsync(partner.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"A partner törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+            await grid.Reload();
+        }
+    }
+}

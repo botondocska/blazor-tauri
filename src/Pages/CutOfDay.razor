@@ -1,0 +1,91 @@
+<!--
+@page "/cut-of-day"
+@inject AppSettingsService appSettingsService
+@inject CutOfDayService CutOfDayService
+@inject NotificationService notificationService
+
+<PageTitle>Napzárás</PageTitle>
+<RadzenStack>
+    <RadzenColumn Size="12" SizeMD="6">
+        <RadzenText Text="Napzárás" TextStyle="TextStyle.H2" TagName="TagName.H1" style="margin: 0" TextAlign="TextAlign.Center"/>
+    </RadzenColumn>
+    <RadzenColumn>
+        <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Center" AlignItems="AlignItems.Center" Gap="1rem">
+            <RadzenLabel Text="Következő jelentés nap (melyre a nyitott spot, swap lábak kiértékelődnek):"
+                         Component="ReportDate"/>
+            <RadzenDatePicker style="width: 30%; padding: 0px;"
+                              @bind-Value="@(NextReportDate)"
+                              Name="NextReportDate"
+                              PlaceHolder="@(NextReportDate.ToString("yyyy-MM-dd"))"
+                              Change="@OnNextReportDateChanged"/>
+
+            <RadzenButton ButtonStyle="ButtonStyle.Primary"
+                          Icon="save"
+                          Text="Napzárás"
+                          Variant="Variant.Flat"
+                          Click="CallCutOfDay"/>
+        </RadzenStack>
+    </RadzenColumn>
+    <RadzenRow>
+    @if (IsLoaded)
+        {
+            <RadzenStack Orientation="Orientation.Horizontal">
+                <RadzenIcon Icon="check_circle"/>
+                <RadzenText TextStyle="TextStyle.Subtitle1" >
+                    @(Message)
+                </RadzenText>
+            </RadzenStack>
+        }
+    </RadzenRow>
+</RadzenStack>
+@code{
+
+    [CascadingParameter]
+    public DateOnly ReportDate { get; set; }
+    protected DateOnly NextReportDate;
+    protected AppSettings? appsettings { get; set; }
+    protected string Message;
+    protected bool IsLoaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        base.OnInitialized();
+        await LoadAppSettings();
+    }
+
+    protected async Task CallCutOfDay()
+    {
+        Message = "Sikeres napzárás, következő jelenésnap elmentve";
+        IsLoaded = false;
+        await appSettingsService.UpdateAsync(appsettings);
+        try
+        {
+            CutOfDayService.CutOfDay(ReportDate, NextReportDate);
+            await appSettingsService.UpdateAsync(appsettings);
+        }
+        catch (Exception e)
+        {
+            Message = e.Message;
+        }
+        IsLoaded = true;
+        return;
+    }
+    protected async Task OnNextReportDateChanged(DateTime? value)
+    {
+        if (value.HasValue)
+        {
+            NextReportDate = DateOnly.FromDateTime(value.Value);
+        }
+    }
+    private async Task LoadAppSettings()
+    {
+        var (appsettingsData, appsettingsError) = await appSettingsService.GetAsync(1);
+        if (appsettingsError != null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", appsettingsError);
+        appsettings = appsettingsData;
+        if (appsettings != null)
+            ReportDate = appsettings.ReportDate;
+    }
+}
+
+-->

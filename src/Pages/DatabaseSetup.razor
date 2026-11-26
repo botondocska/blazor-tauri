@@ -1,0 +1,219 @@
+@page "/database-setup"
+@inject DatabaseService DbService
+<PageTitle>Adatbázis beállítás</PageTitle>
+    <RadzenStack Orientation="Orientation.Vertical" Gap="1rem">
+
+        @if (!string.IsNullOrEmpty(errorMsg))
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="true" Variant="Variant.Flat">
+                @errorMsg
+            </RadzenAlert>
+        }
+
+        @if (isConnected)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Success" ShowIcon="true" Variant="Variant.Flat">
+                Kapcsolódva: <strong>@activePath</strong>
+            </RadzenAlert>
+        }
+
+        @if (migrationsApplied > 0)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat">
+                Adatbázis frissítve: @migrationsApplied új migráció alkalmazva.
+            </RadzenAlert>
+        }
+
+        <RadzenTimeline Orientation="Orientation.Vertical"
+                        LinePosition="LinePosition.Start">
+            <Items>
+
+                <RadzenTimelineItem PointSize="PointSize.Large"
+                                    PointVariant="Variant.Outlined"
+                                    PointStyle="PointStyle.Info"
+                                    PointShadow="1">
+                    <PointContent>
+                        <RadzenIcon Icon="storage" />
+                    </PointContent>
+                    <ChildContent>
+                        <RadzenText TextStyle="TextStyle.Subtitle2">Létrehozás és csatlakozás</RadzenText>
+                        <RadzenCard style="display:inline-block;">
+                            <RadzenStack Orientation="Orientation.Vertical" Gap="8px">
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="8px" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
+                                    <RadzenTextBox @bind-Value="newFolder"
+                                                   Placeholder="Mappa elérési útja"
+                                                   Style="min-width:200px; flex:1;"/>
+                                    <RadzenButton Text="Tallózás..."
+                                                  ButtonStyle="ButtonStyle.Secondary"
+                                                  Click="BrowseFolder"
+                                                  Disabled="isBusy" />
+                                    <RadzenTextBox Value="dailyreport.db"
+                                                   Disabled="true"/>
+                                    <RadzenButton Text="Létrehozás"
+                                                  ButtonStyle="ButtonStyle.Success"
+                                                  Click="Create"
+                                                  Disabled="@(isBusy || string.IsNullOrWhiteSpace(newFolder))" />
+                                </RadzenStack>
+                                <small>
+                                    Az adatbázis <strong>dailyreport.db</strong> néven kerül mentésre a kiválasztott mappába.
+                                </small>
+                            </RadzenStack>
+                        </RadzenCard>
+                    </ChildContent>
+                </RadzenTimelineItem>
+
+                <RadzenTimelineItem PointVariant="Variant.Text" PointStyle="PointStyle.Info" PointSize="PointSize.Medium">
+                    <PointContent><RadzenIcon Icon="swap_vert" /></PointContent>
+                </RadzenTimelineItem>
+
+                <RadzenTimelineItem PointSize="PointSize.Large"
+                                    PointVariant="Variant.Outlined"
+                                    PointStyle="PointStyle.Info"
+                                    PointShadow="1">
+                    <PointContent>
+                        <RadzenIcon Icon="history" />
+                    </PointContent>
+                    <ChildContent>
+                        <RadzenText TextStyle="TextStyle.Subtitle2">Korábbi adatbázisok</RadzenText>
+                        @if (recentPaths!.Any())
+                        {
+                            <RadzenCard>
+                                <RadzenDataGrid @ref="grid" Data="@recentPaths" TItem="string" AllowSorting="false" AllowPaging="false" Style="display:inline-block;">
+                                    <Columns>
+                                        <RadzenDataGridColumn TItem="string" Property="it" Title="Elérési út" />
+                                        <RadzenDataGridColumn TItem="string" Title="Tevékenység">
+                                            <Template Context="path">
+                                                <RadzenStack Orientation="Orientation.Horizontal" Gap="4px">
+                                                    <RadzenButton Text="Csatlakozás"
+                                                                  ButtonStyle="ButtonStyle.Light"
+                                                                  Size="ButtonSize.Small"
+                                                                  Click="() => TryConnect(path)"
+                                                                  Disabled="isBusy" />
+                                                    <RadzenButton Text="Elérési út eltávolítása"
+                                                                  ButtonStyle="ButtonStyle.Danger"
+                                                                  Size="ButtonSize.Small"
+                                                                  Click="() => RemovePath(path)"
+                                                                  Disabled="isBusy" />
+                                                </RadzenStack>
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                    </Columns>
+                                </RadzenDataGrid>
+                            </RadzenCard>
+                        }
+                        else
+                        {
+                            <RadzenText>Nincs korábbi adatbázis.</RadzenText>
+                        }
+                    </ChildContent>
+                </RadzenTimelineItem>
+
+                <RadzenTimelineItem PointVariant="Variant.Text" PointStyle="PointStyle.Info" PointSize="PointSize.Medium">
+                    <PointContent><RadzenIcon Icon="arrow_downward" /></PointContent>
+                </RadzenTimelineItem>
+
+                <RadzenTimelineItem PointSize="PointSize.Large"
+                                    PointVariant="Variant.Outlined"
+                                    PointStyle="@(isConnected ? PointStyle.Success : PointStyle.Light)"
+                                    PointShadow="1">
+                    <LabelContent>
+                        <RadzenText TextStyle="TextStyle.Subtitle2">@(isConnected ? "Kapcsolódva" : "Nincs kapcsolat")</RadzenText>
+                    </LabelContent>
+                    <PointContent>
+                        <RadzenIcon Icon="@(isConnected ? "check_circle" : "radio_button_unchecked")" />
+                    </PointContent>
+                </RadzenTimelineItem>
+
+            </Items>
+        </RadzenTimeline>
+
+        @if (isBusy)
+        {
+            <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate"/>
+        }
+
+    </RadzenStack>
+
+@code {
+    string? newFolder = "", errorMsg = "", activePath = "";
+    bool isConnected, isBusy;
+    ulong? migrationsApplied = 0;
+    RadzenDataGrid<string> grid = new();
+    List<string>? recentPaths = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        (recentPaths, errorMsg) = await DbService.GetOrInitDbPathsAsync();
+        (newFolder, errorMsg) = await DbService.GetDefaultFolderAsync();
+    }
+
+    async Task BrowseFolder()
+    {
+        var picked = await DbService.PickFolderAsync();
+        if (!string.IsNullOrEmpty(picked)) newFolder = picked;
+    }
+
+    async Task Create()
+    {
+        isBusy = true;
+        errorMsg = "";
+        isConnected = false;
+        migrationsApplied = 0;
+
+        var (path, error) = await DbService.CreateAsync(newFolder!);
+
+        if (error == null)
+        {
+            activePath = path!;
+            isConnected = true;
+            DbService.SetDatabaseConnected(true);
+            (recentPaths, errorMsg) = await DbService.GetSavedPathsAsync();
+            await grid.Reload();
+        }
+        else
+        {
+            errorMsg = error;
+        }
+
+        isBusy = false;
+    }
+
+    async Task RemovePath(string path)
+    {
+        var error = await DbService.RemovePathAsync(path);
+        if (error == null)
+        {
+            (recentPaths, errorMsg) = await DbService.GetSavedPathsAsync();
+            await grid.Reload();
+        }
+        else
+            errorMsg = error;
+    }
+
+    async Task TryConnect(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        isBusy = true;
+        errorMsg = "";
+        isConnected = false;
+        migrationsApplied = 0;
+
+        var (migrations, error) = await DbService.ConnectAsync(path);
+
+        if (error == null)
+        {
+            activePath = path;
+            isConnected = true;
+            DbService.SetDatabaseConnected(true);
+            migrationsApplied = migrations;
+            (recentPaths, errorMsg) = await DbService.GetSavedPathsAsync();
+        }
+        else
+        {
+            errorMsg = error;
+        }
+
+        isBusy = false;
+    }
+}

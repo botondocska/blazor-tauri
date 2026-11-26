@@ -1,0 +1,131 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppSettingsService appSettingsService
+@inject NotificationService notificationService
+@inject DatabaseService databaseService
+<RadzenComponents />
+
+<RadzenLayout style="grid-template-areas: 'rz-sidebar rz-header' 'rz-sidebar rz-body';">
+    <RadzenHeader>
+        <RadzenRow JustifyContent="JustifyContent.Start" AlignItems="AlignItems.Center" Gap="0">
+            <RadzenColumn Size="5">
+                <RadzenSidebarToggle Click="@SidebarToggleClick"/>
+            </RadzenColumn>
+            <RadzenColumn Size="7">
+                <RadzenStack AlignItems="AlignItems.Center" Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="rz-px-2">
+                    @if (appsettings != null)
+                    {
+                    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Center" AlignItems="AlignItems.Center" Gap="0.5rem" class="rz-p-0">
+                        <RadzenLabel Text="Jelentés nap:" Component="ReportDate" />
+                        <RadzenDatePicker style="width: 50%; padding: 0px;"
+                            @bind-Value="@reportDateAsDateTime"
+                            DateFormat="yyyy-MM-dd"
+                            Name="ReportDate"
+                            Change="@OnReportDateChanged" />
+                        </RadzenStack>
+                    }
+                </RadzenStack>
+            </RadzenColumn>
+        </RadzenRow>
+    </RadzenHeader>
+    <RadzenBody Expanded="@sidebarExpanded">
+        <RadzenRow class="rz-mx-auto rz-px-4 rz-pt-2 rz-pt-md-4 rz-pt-lg-6 rz-pt-xl-12 rz-pb-2 rz-pb-lg-12" Style="max-width: 1440px;">
+            <RadzenColumn Size="12">
+                <CascadingValue Value="@appsettings">
+                    @Body
+                </CascadingValue>
+            </RadzenColumn>
+        </RadzenRow>
+    </RadzenBody>
+    <RadzenSidebar @bind-Expanded="@sidebarExpanded" style="z-index: 2">
+        <RadzenStack AlignItems="Radzen.AlignItems.Center" class="rz-py-4 rz-py-lg-6" Style="padding: var(--rz-panel-menu-item-padding); border-bottom: var(--rz-panel-menu-item-border);">
+            <svg xmlns="http://www.w3.org/2000/svg" height="50px" viewBox="0 -960 960 960" width="50px" fill="#01a299">
+                <path d="M200-280v-280h80v280h-80Zm240 0v-280h80v280h-80ZM80-640v-80l400-200 400 200v80H80Zm179-80h442L480-830 259-720ZM80-120v-80h482q2 21 5 40.5t9 39.5H80Zm600-310v-130h80v90l-80 40ZM800 0q-69-17-114.5-79.5T640-218v-102l160-80 160 80v102q0 76-45.5 138.5T800 0Zm-29-120 139-138-42-42-97 95-39-39-42 43 81 81ZM259-720h442-442Z" />
+            </svg>
+            <RadzenText Text="Blazor + Tauri" TextStyle="Radzen.Blazor.TextStyle.Subtitle1" class="rz-mb-0" style="color: var(--rz-sidebar-color);" />
+        </RadzenStack>
+        <RadzenPanelMenu>
+            <RadzenPanelMenuItem Text="Főmenü" Path="/" Icon="home" />
+            <RadzenPanelMenuItem Text="Adatbázis beállítása" Path="/database-setup" Icon="database" />
+            <RadzenPanelMenuItem Text="Felvételezés" Disabled="@(!databaseService.IsDatabaseConnected)">
+                <RadzenPanelMenuItem Text="Azonnali ügyletek" Path="/data-spots" Icon="currency_exchange" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Határidős ügyletek" Path="/data-forwards" Icon="currency_exchange" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Swap ügyletek" Path="/data-swaps" Icon="currency_exchange" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Partnerek" Path="/partners" Icon="people" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Bankközi felvétel/kihelyezés" Path="/data-inter-bank-b-and-ps" Icon="savings" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Egyéb felvétel/kihelyezés" Path="/data-other-bank-b-and-ps" Icon="savings" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Értékpapírok" Path="/data-securities" Icon="description" Disabled="@(!databaseService.IsDatabaseConnected)"/>
+                <RadzenPanelMenuItem Text="Állományi adatok" Path="/datastocks" Icon="money" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Devizák" Path="/currency" Icon="money" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Árfolyamok" Path="/rates" Icon="percent" Disabled="@(!databaseService.IsDatabaseConnected)" />
+            </RadzenPanelMenuItem>
+            <RadzenPanelMenuItem Text="Riportok" Disabled="@(!databaseService.IsDatabaseConnected)">
+                <RadzenPanelMenuItem Text="FX tranzakciók" Path="/make-report-fx-transactions" Icon="analytics" Disabled="@(!databaseService.IsDatabaseConnected)" />
+                <RadzenPanelMenuItem Text="Kül- és belföldi állománytábla" Path="/make-report-foreign-domestic" Icon="price_change" Disabled="@(!databaseService.IsDatabaseConnected)" />
+            </RadzenPanelMenuItem>
+            <RadzenPanelMenuItem Text="Napzárás" Path="/cut-of-day" Disabled="@(!databaseService.IsDatabaseConnected)" />
+        </RadzenPanelMenu>
+        <RadzenStack AlignItems="Radzen.AlignItems.Center" Gap="0" class="rz-py-4 rz-py-lg-6" Style="padding: var(--rz-panel-menu-item-padding);">
+            <RadzenText Text="Blazor Tauri v1.0.0" TextStyle="Radzen.Blazor.TextStyle.Caption" TagName="Radzen.Blazor.TagName.P" TextAlign="Radzen.TextAlign.Center" />
+            <RadzenText Text="Copyright © 2026" TextStyle="Radzen.Blazor.TextStyle.Caption" class="rz-mb-0" TagName="Radzen.Blazor.TagName.P" TextAlign="Radzen.TextAlign.Center" />
+        </RadzenStack>
+    </RadzenSidebar>
+</RadzenLayout>
+
+@code {
+    protected AppSettings? appsettings { get; set; }
+    private DateTime? reportDateAsDateTime;
+    private bool sidebarExpanded = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        databaseService.OnChange += OnDatabaseChanged;
+        var (connected, _) = await databaseService.IsDatabaseConnectedAsync();
+        databaseService.SetDatabaseConnected(connected ?? false);
+
+        if (databaseService.IsDatabaseConnected)
+            await LoadAppSettings();
+
+        StateHasChanged();
+    }
+    private async void OnDatabaseChanged()
+    {
+        if (databaseService.IsDatabaseConnected && appsettings == null)
+            await LoadAppSettings();
+
+        await InvokeAsync(StateHasChanged);
+    }
+    private async Task LoadAppSettings()
+    {
+        var (appsettingsData, appsettingsError) = await appSettingsService.GetAsync(1);
+        if (appsettingsError != null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", appsettingsError);
+        appsettings = appsettingsData;
+        if (appsettings != null)
+            reportDateAsDateTime = appsettings.ReportDate.ToDateTime(TimeOnly.MinValue);
+    }
+    protected async Task OnReportDateChanged(DateTime? value)
+    {
+        if (value.HasValue)
+        {
+            appsettings.ReportDate = DateOnly.FromDateTime(value.Value);
+
+            var error = await appSettingsService.UpdateAsync(appsettings);
+            if (error != null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba az alkalmazás beállításainak lekérésekor", error);
+            else {
+                notificationService.Notify(NotificationSeverity.Info, "Jelentésnap módosult",
+                    $"A Jelentés adatai mostantól {appsettings.ReportDate:yyyy-MM-dd} napra szólnak");
+            }
+        }
+    }
+    public void Dispose()
+    {
+        databaseService.OnChange -= OnDatabaseChanged;
+    }
+
+    private void SidebarToggleClick()
+    {
+        sidebarExpanded = !sidebarExpanded;
+    }
+}

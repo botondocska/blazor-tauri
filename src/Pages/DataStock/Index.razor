@@ -1,0 +1,125 @@
+@page "/datastocks"
+
+@inject DialogService dialogService
+@inject NotificationService notificationService
+@inject NavigationManager navigationManager
+@inject DataStockService dataStockService
+@inject DatabaseService DatabaseService
+
+<PageTitle>Állományi adatok</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Állományi adatok" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+                <RadzenButton Icon="upload" Text="Import" Click="@ImportClick" Variant="Variant.Flat" Shade="Shade.Lighter" />
+                <RadzenButton Icon="add_circle_outline" Text="Felvétel" Click="@AddButtonClick" Variant="Variant.Flat" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="200px"   AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(dataStocks)" TItem="Models.DataStock" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="Models.DataStock" Property="ValueDate" Title="Értéknap">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataStock" Property="Amount" Title="Összeg">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataStock" Property="IsDomestic" Title="Külföld/Belföld">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataStock" Property="CurrencyIso" Title="Deviza ISO">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataStock" Property="StockTitle" Title="Állománytípus">
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataStock" Filterable="false" Sortable="false" Width="70px" TextAlign="TextAlign.Center">
+                    <Template Context="dataStock">
+
+                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => GridDeleteButtonClick(args, dataStock)) @onclick:stopPropagation="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+
+        </RadzenDataGrid>
+
+    </RadzenColumn>
+  </RadzenRow>
+</RadzenStack>
+
+@code{
+
+    RadzenDataGrid<Models.DataStock> grid = new();
+    List<Models.DataStock>? dataStocks = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await dataStockService.GetAllAsync();
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        dataStocks = data ?? [];
+        if (error == "No database connected")
+            navigationManager.NavigateTo("/database-setup");
+    }
+    protected async Task ImportClick(MouseEventArgs args)
+    {
+        var path = await DatabaseService.PickFileAsync("Állományi adatok CSV importálása", [("CSV", ["csv"])]);
+        if (path is null) return;
+
+        var (ids, error) = await dataStockService.ImportFromCsvAsync(path);
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+
+        notificationService.Notify(NotificationSeverity.Success, "Siker", $"{ids!.Count} Állományi adat importálva", duration: 3000);
+        await grid.Reload();
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+            var path = await DatabaseService.PickSaveFileAsync("stocks.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await dataStockService.ExportToCsvAsync(path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Állományi adat exportálva", duration: 3000);
+        }
+    }
+    protected async Task AddButtonClick(MouseEventArgs args)
+    {
+        await dialogService.OpenAsync<AddDataStock>("Állomány hozzáadása", null);
+        await grid.Reload();
+    }
+
+    protected async Task EditRow(Models.DataStock args)
+    {
+        await dialogService.OpenAsync<EditDataStock>("Állomány szerkesztése",
+            new Dictionary<string, object?> { { "DataStock", args } });
+    }
+
+    protected async Task GridDeleteButtonClick(MouseEventArgs args, Models.DataStock stock)
+    {
+        if (await dialogService.Confirm("Biztosan törölni szeretné ezt az adatot?") == true)
+        {
+            var error = await dataStockService.DeleteAsync(stock.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Az adat törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+            await grid.Reload();
+        }
+    }
+}

@@ -1,0 +1,132 @@
+@page "/data-forwards"
+@inject DialogService dialogService
+@inject NavigationManager navigationManager
+@inject DataForwardService dataForwardService
+@inject DatabaseService DatabaseService
+@inject EnumService EnumService
+@inject NotificationService notificationService
+
+
+
+<PageTitle>Határidős ügyletek</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Határidős ügyletek" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+                <RadzenButton Icon="upload" Text="Import" Click="@ImportClick" Variant="Variant.Flat" Shade="Shade.Lighter" />
+                <RadzenButton Icon="add_circle_outline" Text="Felvétel" Click="@AddButtonClick" Variant="Variant.Flat" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="120px"   AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(dataForwards)" TItem="Models.DataForward" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="Models.DataForward" Filterable="false" Sortable="false" Width="70px" TextAlign="TextAlign.Center">
+                    <Template Context="dataForward">
+                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => GridDeleteButtonClick(args, dataForward)) @onclick:stopPropagation="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="EventType" Title="Üzlettípus"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="ValueDate" Title="Értéknap" FormatString="{0:yyyy-MM-dd}"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="BoughtCurrencyIso" Title="Vett deviza"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="BuyAmount" Title="Vett összeg"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="SoldCurrencyIso" Title="Eladott deviza"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="SellAmount" Title="Eladott összeg"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="Partner.PartnerId" Title="Partner"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="IsDomestic" Title="Külföld/Belföld"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="BankToBank" Title="Bankközi/egyéb"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="RefNum" Title="Referenciaszám"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="Otc" Title="OTC"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="MaturityType" Title="Maturity Type"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="OptionFee" Title="Opciós díj"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="TransactionType" Title="Tranzakció típus"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="SpotType" Title="Spot típus"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="TransactionCompound" Title="Összetett tranzakció"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="TechnFlag" Title="Technikai jelző"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="MarginAccount" Title="Letéti számla"/>
+                <RadzenDataGridColumn TItem="Models.DataForward" Property="TimeStamp" Title="Időpecsét"  FormatString="{0:HH:mm:ss}"/>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenColumn>
+  </RadzenRow>
+</RadzenStack>
+
+@code{
+    RadzenDataGrid<Models.DataForward> grid = new();
+    List<Models.DataForward>? dataForwards = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await dataForwardService.GetAllAsync();
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        dataForwards = data ?? [];
+        if (error == "No database connected")
+            navigationManager.NavigateTo("/database-setup");
+    }
+    protected async Task ImportClick(MouseEventArgs args)
+    {
+        var path = await DatabaseService.PickFileAsync("Határidős ügylet CSV importálása", [("CSV", ["csv"])]);
+        if (path is null) return;
+
+        var (ids, error) = await dataForwardService.ImportFromCsvAsync(path);
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+
+        notificationService.Notify(NotificationSeverity.Success, "Siker", $"{ids!.Count} Határidős ügylet importálva", duration: 3000);
+        await grid.Reload();
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+            var path = await DatabaseService.PickSaveFileAsync("forwads.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await dataForwardService.ExportToCsvAsync(path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Határidős ügylet exportálva", duration: 3000);
+        }
+    }
+    protected async Task AddButtonClick(MouseEventArgs args)
+    {
+        await dialogService.OpenAsync<AddDataForward>("Határidős ügylet hozzáadása", null);
+        await grid.Reload();
+    }
+
+    protected async Task EditRow(Models.DataForward args)
+    {
+        await dialogService.OpenAsync<EditDataForward>("Határidős ügylet szerkesztése",
+            new Dictionary<string, object?> { { "DataForward", args } });
+    }
+
+    protected async Task GridDeleteButtonClick(MouseEventArgs args, Models.DataForward forward)
+    {
+        if (await dialogService.Confirm("Biztosan törölni szeretné ezt az adatot?") == true)
+        {
+            var error = await dataForwardService.DeleteAsync(forward.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Az adat törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+            await grid.Reload();
+        }
+    }
+}

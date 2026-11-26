@@ -1,0 +1,138 @@
+@page "/make-report-foreign-domestic"
+@inject AppSettingsService appSettingsService
+@inject CFsService cFsService
+@inject NotificationService notificationService
+@inject DatabaseService databaseService
+
+<PageTitle>Kül- és belföldi állománytábla</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Belföldi állománytábla" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@(args => ExportClick(args, true))" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+        <RadzenColumn Size="12">
+            <RadzenDataGrid @ref="gridDomestic" Data="@currencyDataDomestic" TItem="ReportStock" AllowFiltering="true" AllowSorting="true" AllowPaging="true" PageSize="10">
+                <Columns>
+                    <RadzenDataGridColumn TItem="ReportStock" Property="CurrencyId" Title="Deviza ISO" Width="80px" Frozen="true" TextAlign="TextAlign.Center" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Nostro" Title="NOSTRO" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Bkr" Title="BKR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Bkh" Title="BKH" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Fkr" Title="FKR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Fkh" Title="FKH" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Epk" Title="EPK" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Penztar" Title="PENZTAR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Lorob" Title="LOROB" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Bfr" Title="BFR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Bfh" Title="BFH" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Ffr" Title="FFR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Ffh" Title="FFH" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Ept" Title="EPT" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Elf" Title="ELF" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Devtoke" Title="DEVTOKE" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                </Columns>
+            </RadzenDataGrid>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <RadzenRow AlignItems="AlignItems.Center" class="mt-4">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Külföldi állománytábla" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@(args => ExportClick(args, false))" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+        <RadzenColumn Size="12">
+            <RadzenDataGrid @ref="gridForeign" Data="@currencyDataForeign" TItem="ReportStock" AllowFiltering="true" AllowSorting="true" AllowPaging="true" PageSize="10">
+                <Columns>
+                    <RadzenDataGridColumn TItem="ReportStock" Property="CurrencyId" Title="Deviza ISO" Width="80px" Frozen="true" TextAlign="TextAlign.Center" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Nostro" Title="NOSTRO" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Bkr" Title="BKR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Bkh" Title="BKH" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Fkr" Title="FKR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Fkh" Title="FKH" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Epk" Title="EPK" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Penztar" Title="PENZTAR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Lorob" Title="LOROB" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Bfr" Title="BFR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Bfh" Title="BFH" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Ffr" Title="FFR" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Ffh" Title="FFH" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Ept" Title="EPT" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Elf" Title="ELF" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                    <RadzenDataGridColumn TItem="ReportStock" Property="Devtoke" Title="DEVTOKE" FormatString="{0:N2}" Width="80px" TextAlign="TextAlign.Left" />
+                </Columns>
+            </RadzenDataGrid>
+        </RadzenColumn>
+    </RadzenRow>
+</RadzenStack>
+@code {
+    protected RadzenDataGrid<ReportStock> gridForeign = null!;
+    protected RadzenDataGrid<ReportStock> gridDomestic = null!;
+    protected List<ReportStock> currencyDataDomestic = [];
+    protected List<ReportStock> currencyDataForeign = [];
+    [CascadingParameter]
+    protected AppSettings? appsettings { get; set; }
+    protected override async Task OnInitializedAsync() => await LoadData();
+    protected override async Task OnParametersSetAsync() => await LoadData();
+    private async Task LoadData()
+    {
+        if (appsettings is null)
+        {
+            var (appsettingsData, appsettingsError) = await appSettingsService.GetAsync(1);
+            if (appsettingsError is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Beállítások lekérése sikertelen: {appsettingsError}", duration: 5000);
+                return;
+            }
+            appsettings = appsettingsData;
+        }
+
+        if (appsettings is null) return;
+
+        var (domesticData, domesticError) = await cFsService.GetReportStocksByNationalIdentity(true);
+        if (domesticError is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Belföldi adatok lekérése sikertelen: {domesticError}", duration: 5000);
+            return;
+        }
+        currencyDataDomestic = domesticData ?? [];
+
+        var (foreignData, foreignError) = await cFsService.GetReportStocksByNationalIdentity(false);
+        if (foreignError is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Külföldi adatok lekérése sikertelen: {foreignError}", duration: 5000);
+            return;
+        }
+        currencyDataForeign = foreignData ?? [];
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args, bool isDomestic)
+    {
+        if (args?.Value == "csv")
+        {
+        var path = await databaseService.PickSaveFileAsync($"report_stocks_{(isDomestic? "domestic" : "foreign")}.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await cFsService.ExportReportStocksToCsvAsync(isDomestic, path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Azonnali ügyletek exportálva", duration: 3000);
+        }
+    }
+}

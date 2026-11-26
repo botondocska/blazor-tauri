@@ -1,0 +1,133 @@
+@page "/currency"
+@inject DialogService dialogService
+@inject NavigationManager navigationManager
+@inject CurrencyService currencyService
+@inject DatabaseService DatabaseService
+@inject EnumService EnumService
+@inject NotificationService notificationService
+
+<PageTitle>Devizák</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Devizák" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+                <RadzenButton Icon="upload" Text="Import" Click="@ImportClick" Variant="Variant.Flat" Shade="Shade.Lighter" />
+                <RadzenButton Icon="add_circle_outline" Text="Felvétel" Click="@AddButtonClick" Variant="Variant.Flat" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="150px" AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(currencies)" TItem="Models.Currency" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="Models.Currency" Filterable="false" Frozen="true" Sortable="false" Width="100px" TextAlign="TextAlign.Center">
+                    <Template Context="currency">
+                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => GridDeleteButtonClick(args, currency)) @onclick:stopPropagation="true" />
+                        <RadzenButton ButtonStyle="ButtonStyle.Info" Icon="date_range" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => OpenHolidaysDialog(args, currency)) @onclick:stopPropagation="true"
+                            ToolTip="Manage Holidays" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.Currency" Property="Iso" Title="ISO" Width="90px" Frozen="true" />
+                <RadzenDataGridColumn TItem="Models.Currency" Property="Description" Title="Megnevezés" Frozen="true" />
+                <RadzenDataGridColumn TItem="Models.Currency" Property="Unit" Title="Jegyzési egység" />
+                <RadzenDataGridColumn TItem="Models.Currency" Property="NpjUnit" Title="Napijelentés egység" />
+                <RadzenDataGridColumn TItem="Models.Currency" Property="MnbStandard" Title="MNB devizanem" />
+                <RadzenDataGridColumn TItem="Models.Currency" Property="DownloadKey" Title="Banki deviza kód" />
+                <RadzenDataGridColumn TItem="Models.Currency" Property="DownloadUnit" Title="Banki deviza egység" />
+            </Columns>
+        </RadzenDataGrid>
+      </RadzenColumn>
+    </RadzenRow>
+</RadzenStack>
+
+@code {
+    RadzenDataGrid<Models.Currency> grid = new();
+    List<Models.Currency>? currencies = new();
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await currencyService.GetAllAsync();
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        if (error == "No database connected")
+            navigationManager.NavigateTo("/database-setup");
+        currencies = data ?? [];
+    }
+
+    protected async Task ImportClick(MouseEventArgs args)
+    {
+        var path = await DatabaseService.PickFileAsync("Deviza CSV importálása", [("CSV", ["csv"])]);
+        if (path is null) return;
+
+        var (ids, error) = await currencyService.ImportFromCsvAsync(path);
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+
+        notificationService.Notify(NotificationSeverity.Success, "Siker", $"{ids!.Count} deviza importálva", duration: 3000);
+        await grid.Reload();
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+            var path = await DatabaseService.PickSaveFileAsync("currencies.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await currencyService.ExportToCsvAsync(path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Devizák exportálva", duration: 3000);
+        }
+    }
+    
+    protected async Task AddButtonClick(MouseEventArgs args)
+    {
+        await dialogService.OpenAsync<AddCurrency>("Deviza hozzáadása", null);
+        await grid.Reload();
+    }
+
+    protected async Task EditRow(Models.Currency args)
+    {
+        await dialogService.OpenAsync<EditCurrency>("Deviza szerkeztése",
+            new Dictionary<string, object?> { { "Currency", args } });
+    }
+
+    protected async Task GridDeleteButtonClick(MouseEventArgs args, Models.Currency currency)
+    {
+        if (await dialogService.Confirm("Biztosan törölni szeretné ezt az adatot?") == true)
+        {
+            var error = await currencyService.DeleteAsync(currency.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Az adat törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+            await grid.Reload();
+        }
+    }
+
+    protected async Task OpenHolidaysDialog(MouseEventArgs args, Models.Currency currency)
+    {
+        await dialogService.OpenAsync<AddHolidayForCurrencyDialog>("Deviza szabadnapok szerkeztése",
+            new Dictionary<string, object?> {
+                { "CurrencyId", currency.Iso },
+                { "CurrencyDescription", currency.Description }
+            },
+            new DialogOptions { Width = "800px", Resizable = true });
+    }
+}

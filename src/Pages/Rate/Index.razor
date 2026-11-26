@@ -1,0 +1,115 @@
+@page "/rates"
+@inject RateService rateService
+@inject NotificationService notificationService
+@inject DialogService dialogService
+@inject NavigationManager navigationManager
+@inject DatabaseService DatabaseService
+
+<PageTitle>Deviza árfolyamok</PageTitle>
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenText Text="Deviza árfolyamok" TextStyle="TextStyle.H3" TagName="TagName.H1" style="margin: 0" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="0.5rem">
+                <RadzenSplitButton Icon="get_app" Text="Export" Click="@ExportClick" Variant="Variant.Flat" Shade="Shade.Lighter">
+                    <RadzenSplitButtonItem Text="CSV" Value="csv" />
+                </RadzenSplitButton>
+                <RadzenButton Icon="upload" Text="Import" Click="@ImportClick" Variant="Variant.Flat" Shade="Shade.Lighter" />
+                <RadzenButton Icon="add_circle_outline" Text="Felvétel" Click="@AddButtonClick" Variant="Variant.Flat" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+    <RadzenRow>
+      <RadzenColumn SizeMD=12>
+        <RadzenDataGrid @ref="grid" ColumnWidth="200px"   AllowFiltering="true" FilterMode="FilterMode.Advanced" AllowPaging="true" AllowSorting="true" ShowPagingSummary="true" PageSizeOptions=@(new int[]{5, 10, 20, 30})
+            Data="@(rates)" TItem="Models.Rate" RowSelect="@EditRow">
+            <Columns>
+                <RadzenDataGridColumn TItem="Models.Rate" Filterable="false" Sortable="false" Width="70px" TextAlign="TextAlign.Center">
+                    <Template Context="rate">
+
+                        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Size="ButtonSize.Medium"
+                            Shade="Shade.Lighter" Variant="Variant.Flat"
+                            Click=@(args => GridDeleteButtonClick(args, rate)) @onclick:stopPropagation="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Models.Rate" Property="CurrencyIso" Title="Deviza azonosító"/>
+                <RadzenDataGridColumn TItem="Models.Rate" Property="ExchangeRate" Title="Forint Árfolyam"/>
+                <RadzenDataGridColumn TItem="Models.Rate" Property="Unit" Title="Banki egység"/>
+                <RadzenDataGridColumn TItem="Models.Rate" Property="NpjUnit" Title="Napijelentés egység"/>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenColumn>
+  </RadzenRow>
+</RadzenStack>
+@code{
+    RadzenDataGrid<Models.Rate> grid = new();
+    List<Models.Rate>? rates = new();
+    protected override async Task OnInitializedAsync()
+    {
+        var (data, error) = await rateService.GetAllAsync();
+        if (error is not null)
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+        if (error == "No database connected")
+            navigationManager.NavigateTo("/database-setup");
+        rates = data ?? [];
+    }
+
+    protected async Task ImportClick(MouseEventArgs args)
+    {
+        var path = await DatabaseService.PickFileAsync("Árfolyam CSV importálása", [("CSV", ["csv"])]);
+        if (path is null) return;
+
+        var (ids, error) = await rateService.ImportFromCsvAsync(path);
+        if (error is not null)
+        {
+            notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            return;
+        }
+
+        notificationService.Notify(NotificationSeverity.Success, "Siker", $"{ids!.Count} árfolyam importálva", duration: 3000);
+        await grid.Reload();
+    }
+
+    protected async Task ExportClick(RadzenSplitButtonItem args)
+    {
+        if (args?.Value == "csv")
+        {
+            var path = await DatabaseService.PickSaveFileAsync("rates.csv", [("CSV", ["csv"])]);
+            if (path is null) return;
+
+            var error = await rateService.ExportToCsvAsync(path);
+            if (error is not null)
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", error, duration: 5000);
+            else
+                notificationService.Notify(NotificationSeverity.Success, "Siker", "Árfolyamok exportálva", duration: 3000);
+        }
+    }
+    
+    protected async Task AddButtonClick(MouseEventArgs args)
+    {
+        await dialogService.OpenAsync<AddRate>("Árfolyam hozzáadása", null);
+        await grid.Reload();
+    }
+
+    protected async Task EditRow(Models.Rate args)
+    {
+        await dialogService.OpenAsync<EditRate>("Árfolyam szerkesztése",
+            new Dictionary<string, object?> { { "Rate", args } });
+    }
+
+    protected async Task GridDeleteButtonClick(MouseEventArgs args, Models.Rate rate)
+    {
+        if (await dialogService.Confirm("Biztosan törölni szeretné ezt az adatot?") == true)
+        {
+            var error = await rateService.DeleteAsync(rate.Id);
+            if (error is not null)
+            {
+                notificationService.Notify(NotificationSeverity.Error, "Hiba", $"Az adat törlése sikertelen: {error}", duration: 5000);
+                return;
+            }
+            await grid.Reload();
+        }
+    }
+}
