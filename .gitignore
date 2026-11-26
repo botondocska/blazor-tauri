@@ -498,6 +498,7 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 src-tauri/expanded.rs
+**/target/
 
 # Secrets
 .env
